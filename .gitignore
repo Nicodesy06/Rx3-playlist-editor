@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.oracles/
+build/
+dist/
+*.egg-info/
+# never commit vendor material
+local/
+*.key
