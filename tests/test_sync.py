@@ -182,3 +182,55 @@ def test_native_tag_list_playlist_is_detected(stick):
     assert plan.clean
     assert [a.kind for a in plan.actions] == ["create"]
     assert plan.actions[0].name == "TAG LIST 001"
+
+
+def test_route_d_tag_list_poured_into_existing_playlist(stick):
+    from rx3lm.pdb import PdbEditor
+    pdb = stick / "PIONEER" / "rekordbox" / "export.pdb"
+    st = Stick(stick)
+    desk = desktop_from_stick(st.read())
+    st.ensure_baseline(st.read())
+    ed = PdbEditor(pdb.read_bytes())
+    ed.append_playlist_node(500, 0, 9, False, "TAG LIST 001")
+    for i, t in enumerate([11, 12, 101], start=1):
+        ed.append_playlist_entry(i, t, 500)
+    pdb.write_bytes(ed.finalize())
+    warm = dpl(desk, "WARM UP")
+    plan = bridge.prepare(Stick(stick), desk, resolutions={500: f"into:{warm.id}"})
+    assert plan.clean and [a.kind for a in plan.actions] == ["set_tracks"]
+    bridge.apply(Stick(stick), desk, plan)
+    tracks = dpl(desk, "WARM UP").tracks
+    assert tracks[-2:] == ["c77", "c84"] and tracks.count("c707") == 1
+    assert all(n.name != "TAG LIST 001" for n in desk.nodes().values())
+
+
+def test_route_b_official_xml_roundtrip(stick, tmp_path):
+    from rx3lm.sync.rbxml import build_xml
+    from rx3lm.sync.xmldesktop import XmlDesktop
+    st = Stick(stick)
+    mem = desktop_from_stick(st.read())
+    # Write a "rekordbox collection export" equivalent of the desktop.
+    nodes = mem.nodes()
+    tracks = mem.tracks()
+    xml = build_xml([((n.name,), n.tracks) for n in nodes.values() if not n.is_folder],
+                    tracks, folder="SETS", include_all_tracks=True)
+    coll = tmp_path / "collection.xml"
+    coll.write_bytes(xml)
+    desk = XmlDesktop(coll)
+    assert len(desk.tracks()) == 200
+    p = {n.name: n.id for n in st.session().lib.walk()}
+    s = st.session()
+    s.run("move_tracks", p["INBOX"], p["WARM UP"], [1, 2])
+    s.run("delete", p["MAYBE"])
+    s.commit()
+    plan = bridge.prepare(Stick(stick), desk)
+    assert plan.clean, plan.summary()
+    bridge.apply(Stick(stick), desk, plan)
+    assert desk.pending_xml and b"WARM UP" in desk.pending_xml
+    assert any("delete playlist" in m for m in desk.manual_steps)
+    # the generated XML is itself readable as a collection
+    out = tmp_path / "import.xml"
+    out.write_bytes(desk.pending_xml)
+    again = XmlDesktop(out)
+    warm = next(n for n in again.nodes().values() if n.name.endswith("WARM UP"))
+    assert len(warm.tracks) == 32

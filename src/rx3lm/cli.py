@@ -62,6 +62,42 @@ def cmd_contains(st: Stick, a) -> None:
         print("/".join(lib.path(pid)))
 
 
+def cmd_sync(st: Stick, a) -> int:
+    from .sync import bridge
+    resolutions = {}
+    for item in a.resolve:
+        k, v = item.split("=", 1)
+        resolutions[int(k)] = v
+    if a.collection_xml:
+        from .sync.xmldesktop import XmlDesktop
+        desk = XmlDesktop(a.collection_xml)
+    else:
+        from .sync.masterdb import MasterDbDesktop
+        desk = MasterDbDesktop(a.masterdb or None)
+    archived = [o for o in st.journal.ops() if o.get("archived") and not o.get("synced")]
+    plan = bridge.prepare(st, desk, resolutions)
+    if archived:
+        print(f"WARNING: {len(archived)} console edit(s) were overwritten by a re-export "
+              f"before being synced; see 'rx3lm log'.")
+    print(plan.summary())
+    if not a.apply:
+        return 0 if plan.clean else 3
+    if not plan.clean:
+        print("refusing to apply: resolve conflicts with --resolve", file=sys.stderr)
+        return 3
+    if a.masterdb is not None:
+        print(f"master.db backed up to {desk.backup(a.backup_dir)}")
+    result = bridge.apply(st, desk, plan)
+    if a.collection_xml:
+        out = Path(a.out or "rx3lm-import.xml")
+        out.write_bytes(desk.pending_xml)
+        print(f"wrote {out}: import it in rekordbox (rekordbox xml tree > Import Playlist)")
+        for m in desk.manual_steps:
+            print(f"  manual step: {m}")
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
 def _mutate(st: Stick, a, fn) -> None:
     s = st.session()
     fn(s)
@@ -95,6 +131,15 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--yes", action="store_true", help="confirm deletion"); sp.add_argument("--dry-run", action="store_true")
     sp = sub.add_parser("reorder"); sp.add_argument("playlist"); sp.add_argument("from_pos", type=int)
     sp.add_argument("to_pos", type=int); sp.add_argument("--dry-run", action="store_true")
+    sp = sub.add_parser("sync", help="plan (and optionally apply) stick -> rekordbox Collection")
+    src = sp.add_mutually_exclusive_group(required=True)
+    src.add_argument("--collection-xml", help="rekordbox 'Export Collection in xml format' file (Route B)")
+    src.add_argument("--masterdb", nargs="?", const="", help="rekordbox master.db (Route A, EXPERIMENTAL)")
+    sp.add_argument("--out", help="Route B: where to write the XML to import into rekordbox")
+    sp.add_argument("--resolve", action="append", default=[],
+                    help="USB_ID=console|desktop|skip|into:<desktop id>  (repeatable)")
+    sp.add_argument("--apply", action="store_true", help="apply the plan (default: show only)")
+    sp.add_argument("--backup-dir", default=".", help="Route A: where to back up master.db")
     a = p.parse_args(argv)
 
     try:
@@ -116,6 +161,8 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "log":
             for o in st.journal.ops():
                 print(f"{o['op_id'][:8]} {o['status']:10s} {o['type']:9s} {json.dumps(o['params'], ensure_ascii=False)}")
+        elif a.cmd == "sync":
+            return cmd_sync(st, a)
         elif a.cmd == "undo":
             print(f"undone via {undo_last(st)}")
         else:

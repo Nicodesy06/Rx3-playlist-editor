@@ -186,6 +186,20 @@ def plan_sync(base: Snapshot, current: Snapshot, desktop: DesktopLibrary,
         label = "/".join(c.new_path)
         if resolutions.get(c.usb_id) == "skip":
             continue
+        route = resolutions.get(c.usb_id, "")
+        if route.startswith("into:") and not c.is_folder:
+            # Route D: a console-made playlist (e.g. native "TAG LIST 003")
+            # is poured into an existing desktop playlist instead of created.
+            into = route.split(":", 1)[1]
+            if into not in dnodes or dnodes[into].is_folder:
+                plan.conflicts.append(f"'{label}': routing target {into} is not a desktop playlist")
+                continue
+            merged = merge_tracks([], c.new_tracks, to_keys(dnodes[into].tracks))
+            plan.actions.append(Action("set_tracks", into, name="/".join(desktop_path(dnodes, into)),
+                                       tracks=from_keys(merged.tracks),
+                                       note=f"routed from console '{label}'"))
+            mapping[c.usb_id] = into
+            continue
         parent = parent_target(current.nodes[c.usb_id].parent_id)
         if parent is None:
             plan.conflicts.append(f"cannot place new '{label}': its folder is missing on the desktop")

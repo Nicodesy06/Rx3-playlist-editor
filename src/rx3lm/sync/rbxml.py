@@ -28,15 +28,20 @@ def _location(path: str) -> str:
 
 
 def build_xml(playlists: list[tuple[list[str], list[str]]],
-              tracks: dict[str, DesktopTrack], *, folder: str | None = None) -> bytes:
+              tracks: dict[str, DesktopTrack], *, folder: str | None = None,
+              include_all_tracks: bool = False) -> bytes:
     """``playlists`` = [(path names, desktop track ids)]. All are placed under
     one folder (default "RX3 SYNC <date>") to never collide with existing ones."""
     folder = folder or f"RX3 SYNC {datetime.date.today().isoformat()}"
     root = ET.Element("DJ_PLAYLISTS", Version="1.0.0")
     ET.SubElement(root, "PRODUCT", Name="rx3lm", Version="0.1", Company="")
-    used = []
+    used = list(tracks) if include_all_tracks else []
+    seen = set(used)
     for _, ids in playlists:
-        used += [i for i in ids if i not in used]
+        for i in ids:
+            if i not in seen:
+                seen.add(i)
+                used.append(i)
     coll = ET.SubElement(root, "COLLECTION", Entries=str(len(used)))
     key = {}
     for n, tid in enumerate(used, start=1):
