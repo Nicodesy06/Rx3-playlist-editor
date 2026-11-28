@@ -1,0 +1,259 @@
+<title>RX3 Library Simulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@400;500;600;700&family=Archivo:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one 16:10 "console screen" — deck strip on top, browser (tree | tracks) in the middle,
+   CLASSIFY strip at the bottom; overlays (options, picker, confirm) float inside the screen. */
+:root{
+  --ground:#0b0c0e; --screen:#121417; --row:#1a1d22; --line:#2a2e35;
+  --text:#e9ebee; --dim:#8d939c; --sel:#ff7a1a; --sel-ink:#140a02; --ok:#52c27a; --warn:#e8b13b;
+  --f-ui:"Archivo Narrow","Helvetica Neue","Arial Narrow",Arial,sans-serif;
+  --f-head:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --f-num:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--text);font-family:var(--f-ui);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 28px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:14px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+h1{font-family:var(--f-head);font-size:1.35rem;margin:0;letter-spacing:.02em;text-wrap:balance}
+.badge{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--warn);border:1px solid var(--warn);padding:3px 8px;border-radius:3px}
+.screen{position:relative;background:var(--screen);border:1px solid var(--line);border-radius:6px;overflow:hidden;
+  display:grid;grid-template-rows:auto 1fr auto;aspect-ratio:16/10;min-height:520px;max-width:100%}
+@media (max-width:760px){.screen{aspect-ratio:auto}}
+.decks{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.deck{padding:8px 12px;display:grid;gap:2px;min-width:0;cursor:pointer;border-right:1px solid var(--line)}
+.deck:last-child{border-right:0}
+.deck.active{box-shadow:inset 0 -3px 0 var(--sel)}
+.deck .lbl{font-size:.72rem;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.deck .t{font-weight:600;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deck .m{font-family:var(--f-num);font-size:.78rem;color:var(--dim)}
+.browser{display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);min-height:0}
+@media (max-width:760px){.browser{grid-template-columns:1fr;grid-template-rows:auto 1fr}.tree{max-height:180px}}
+.pane{overflow:auto;min-height:0}
+.pane h2{position:sticky;top:0;margin:0;background:var(--screen);font-size:.74rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);
+  padding:8px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tree{border-right:1px solid var(--line)}
+.r{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-bottom:1px solid var(--row);cursor:pointer;font-size:1rem}
+.r .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r .c{font-family:var(--f-num);font-size:.78rem;color:var(--dim)}
+.r.on{background:var(--sel);color:var(--sel-ink)} .r.on .c{color:var(--sel-ink)}
+.r.cur{box-shadow:inset 3px 0 0 var(--sel)}
+.r .chk{width:16px;height:16px;border:1px solid var(--dim);border-radius:2px;flex:none}
+.r .chk.x{background:var(--text)}
+button{font:inherit;color:var(--text);background:var(--row);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;min-height:36px}
+button:hover{border-color:var(--dim)} button:focus-visible,.r:focus-visible{outline:2px solid var(--sel);outline-offset:-2px}
+button.pri{background:var(--sel);color:var(--sel-ink);border-color:var(--sel);font-weight:700}
+.classify{border-top:1px solid var(--line);padding:8px 12px;display:grid;gap:8px}
+.cl-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:30px;padding:4px 10px;font-size:.8rem}
+.seg button.on{background:var(--text);color:var(--screen)}
+.dest{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.dest button{min-height:44px;font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dest button.has{border-color:var(--ok)}
+.spacer{flex:1}
+.ov{position:absolute;inset:0;background:rgb(0 0 0 / .55);display:grid;place-items:center;padding:16px}
+.dlg{background:var(--screen);border:1px solid var(--dim);border-radius:6px;width:min(560px,100%);max-height:100%;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+.dlg h3{margin:0;padding:10px 14px;font-family:var(--f-head);font-size:.95rem;letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid var(--line);display:flex;gap:10px;justify-content:space-between;align-items:center}
+.dlg .sub{font-family:var(--f-ui);text-transform:none;letter-spacing:0;color:var(--dim);font-weight:400;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlg .body{overflow:auto;min-height:0}
+.dlg .foot{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+.tabs{display:flex;gap:4px;padding:8px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs input{flex:1;min-width:120px;background:var(--row);border:1px solid var(--line);color:var(--text);font:inherit;padding:6px 10px;border-radius:4px}
+.tag{font-size:.75rem;color:var(--ok);letter-spacing:.06em}
+.r.dis{color:var(--dim);cursor:default}
+.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--text);color:var(--screen);padding:10px 14px;border-radius:4px;font-weight:600;
+  display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px)}
+.toast button{background:var(--screen);color:var(--text);min-height:30px;padding:2px 10px}
+.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:6px;padding:12px 14px;min-width:0}
+.card h2{margin:0 0 8px;font-family:var(--f-head);font-size:.9rem;letter-spacing:.06em;text-transform:uppercase}
+.card p,.card li{color:var(--dim);font-size:.95rem;line-height:1.45;max-width:65ch}
+.card ul{margin:0;padding-left:18px}
+kbd{font-family:var(--f-num);font-size:.8rem;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 5px;color:var(--text)}
+#log{font-family:var(--f-num);font-size:.78rem;color:var(--dim);max-height:180px;overflow:auto;white-space:pre-wrap;margin:0}
+@media (prefers-reduced-motion:no-preference){.toast{animation:up .18s ease-out}@keyframes up{from{transform:translate(-50%,8px);opacity:.4}}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>RX3 Library Manager · workflow simulator</h1>
+    <span class="badge">Simulator · not firmware</span>
+  </header>
+
+  <div class="screen" id="screen">
+    <div class="decks" id="decks"></div>
+    <div class="browser">
+      <div class="pane tree"><h2>Playlist</h2><div id="tree"></div></div>
+      <div class="pane"><h2><span id="plTitle">—</span><span style="display:flex;gap:6px">
+        <button id="multi" title="Select several tracks">Select</button>
+        <button id="opts" class="pri" title="Track options (O)">Options</button></span></h2>
+        <div id="tracks"></div></div>
+    </div>
+    <div class="classify">
+      <div class="cl-top">Classify
+        <span class="seg" id="deckSeg"><button data-d="0" class="on">Deck 1</button><button data-d="1">Deck 2</button></span>
+        <span class="seg" id="modeSeg"><button data-m="copy" class="on">Copy</button><button data-m="move">Move</button></span>
+        <span class="spacer"></span><button id="undo">Undo</button>
+      </div>
+      <div class="dest" id="dest"></div>
+    </div>
+    <div id="overlay"></div>
+    <div id="toast"></div>
+  </div>
+
+  <div class="side">
+    <div class="card"><h2>How to drive it</h2><ul>
+      <li>Tap a playlist, then a track. <kbd>↑</kbd><kbd>↓</kbd> act as the rotary, <kbd>Enter</kbd> as push, <kbd>Esc</kbd> as BACK, <kbd>O</kbd> opens Track options, <kbd>L</kbd>/<kbd>R</kbd> load the track on deck 1/2.</li>
+      <li>Classify sends the selected deck's track to a quick destination. Move removes it from the playlist it was loaded from.</li>
+      <li>Green outline: the deck's track is already in that playlist.</li></ul></div>
+    <div class="card"><h2>What this is</h2><p>A model of the proposed console interaction, running on example data (the project's acceptance library: INBOX 100, WARM UP 30, PEAK TIME 30, MAYBE 10). Nothing here talks to an XDJ-RX3 or a USB stick. The real operations are implemented and tested in the <code>rx3lm</code> Python engine.</p></div>
+    <div class="card"><h2>Operation journal</h2><pre id="log"></pre></div>
+  </div>
+</div>
+
+<script>
+(()=>{
+const ARTISTS=["Kollektiv Nord","Señora Groove","Ølstrøm","東京 Deep","DJ Same","Mira K"];
+const KEYS=["8A","9A","10A","11A","4A","5A","6A","7A","1B","2B"];
+let seed=7;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
+const tracks={};
+for(let i=1;i<=200;i++){let title=i%25===0?"Untitled Groove":"Track "+String(i).padStart(4,"0");if(i%40===0)title="Café Ñoño "+i;
+  tracks[i]={id:i,title,artist:ARTISTS[Math.floor(rnd()*6)],bpm:(118+rnd()*14).toFixed(1),key:KEYS[Math.floor(rnd()*10)]};}
+const range=(a,b)=>Array.from({length:b-a+1},(_,k)=>a+k);
+const nodes=[ // id,parent,name,folder,tracks
+ {id:1,p:0,name:"SETS",f:true},{id:5,p:1,name:"INBOX",t:range(1,100)},{id:6,p:1,name:"WARM UP",t:range(101,130)},
+ {id:7,p:1,name:"PEAK TIME",t:range(131,160)},{id:8,p:1,name:"MAYBE",t:range(161,170)},
+ {id:9,p:1,name:"KEEP",t:[]},{id:10,p:1,name:"PASS",t:[]},
+ {id:2,p:0,name:"ARCHIVE",f:true},{id:3,p:2,name:"2025 · Ålesund",f:true},{id:4,p:3,name:"Closing ☾",t:[]}];
+const S={cur:5,sel:0,multi:false,picked:new Set(),open:new Set([1,2,3]),deck:0,mode:"copy",
+  decks:[{track:12,src:5},{track:104,src:6}],fav:[9,8,6,7,10,4],recent:[],hist:[],overlay:null,nextId:11};
+const N=id=>nodes.find(n=>n.id===id);
+const path=id=>{const o=[];let n=N(id);while(n){o.unshift(n.name);n=N(n.p)}return o.join(" / ")};
+const kids=p=>nodes.filter(n=>n.p===p);
+const containing=t=>nodes.filter(n=>!n.f&&n.t.includes(t)).map(n=>n.id);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function log(s){$("log").textContent=new Date().toTimeString().slice(0,8)+"  "+s+"\n"+$("log").textContent}
+function toast(msg,undo=true){$("toast").innerHTML=`<div class="toast" role="status"><span>${esc(msg)}</span>${undo?'<button id="tu">Undo</button>':""}</div>`;
+  if(undo)$("tu").onclick=doUndo;clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").innerHTML="",3500)}
+function remember(id){S.recent=[id,...S.recent.filter(x=>x!==id)].slice(0,6)}
+
+// --- operations (mirror rx3lm.library semantics) ---
+function add(pid,ids){const n=N(pid),added=[],skipped=[];ids.forEach(t=>n.t.includes(t)?skipped.push(t):(n.t.push(t),added.push(t)));return{added,skipped}}
+function remove(pid,ids){const n=N(pid),before=n.t.slice();n.t=n.t.filter(t=>!ids.includes(t));return before}
+function record(label,undoFn){S.hist.push({label,undoFn});log(label)}
+function opAdd(pid,ids){const r=add(pid,ids);remember(pid);
+  record(`ADD ${r.added.length} → ${N(pid).name}${r.skipped.length?` (${r.skipped.length} already there)`:""}`,()=>remove(pid,r.added));
+  toast(r.added.length?`Added to ${N(pid).name}`:`Already in ${N(pid).name}`,!!r.added.length)}
+function opMove(src,pid,ids){if(src===pid)return toast("Source and destination are the same",false);
+  const r=add(pid,ids),before=remove(src,ids);remember(pid);
+  record(`MOVE ${ids.length} ${N(src).name} → ${N(pid).name}`,()=>{remove(pid,r.added);N(src).t=before});
+  toast(`Moved to ${N(pid).name} from ${N(src).name}`)}
+function opRemove(src,ids){const before=remove(src,ids);record(`REMOVE ${ids.length} from ${N(src).name}`,()=>N(src).t=before);toast(`Removed from ${N(src).name}`)}
+function opCreate(name,parent){name=name.trim();if(!name)return null;if(kids(parent).some(k=>k.name===name&&!k.f)){toast(`'${name}' already exists here`,false);return null}
+  const n={id:S.nextId++,p:parent,name,t:[]};nodes.push(n);record(`CREATE ${path(n.id)}`,()=>nodes.splice(nodes.indexOf(n),1));return n.id}
+function opRename(id,name){const n=N(id),old=n.name;n.name=name;record(`RENAME ${old} → ${name}`,()=>n.name=old);toast(`Renamed to ${name}`)}
+function opDelete(id){const n=N(id),i=nodes.indexOf(n);nodes.splice(i,1);S.fav=S.fav.filter(x=>x!==id);if(S.cur===id)S.cur=5;
+  record(`DELETE ${n.name} (${n.t.length} tracks; tracks and files kept)`,()=>nodes.splice(i,0,n));toast(`Deleted ${n.name}`)}
+function doUndo(){const h=S.hist.pop();if(!h)return toast("Nothing to undo",false);h.undoFn();log("UNDO "+h.label);toast("Undone: "+h.label,false);render()}
+
+// --- rendering ---
+function render(){
+  $("decks").innerHTML=S.decks.map((d,i)=>{const t=tracks[d.track];return `<div class="deck ${S.deck===i?"active":""}" data-d="${i}">
+    <span class="lbl">Deck ${i+1} · from ${d.src?esc(N(d.src)?.name??"—"):"Collection"}</span><span class="t">${esc(t.title)}</span>
+    <span class="m">${esc(t.artist)} · ${t.bpm} BPM · ${t.key}</span></div>`}).join("");
+  const rows=[];const walk=(p,depth)=>kids(p).forEach(n=>{rows.push(`<div class="r ${n.id===S.cur?"cur":""}" tabindex="0" data-n="${n.id}" style="padding-left:${12+depth*16}px">
+    <span class="n">${n.f?(S.open.has(n.id)?"▾ ":"▸ "):""}${esc(n.name)}</span>${n.f?"":`<span class="c">${n.t.length}</span>`}</div>`);if(n.f&&S.open.has(n.id))walk(n.id,depth+1)});
+  walk(0,0);$("tree").innerHTML=rows.join("");
+  const pl=N(S.cur);$("plTitle").textContent=pl?path(pl.id):"—";
+  S.sel=Math.max(0,Math.min(S.sel,(pl?.t.length||1)-1));
+  $("tracks").innerHTML=(pl?.t||[]).map((id,i)=>{const t=tracks[id];return `<div class="r ${i===S.sel?"on":""}" data-i="${i}">
+    ${S.multi?`<span class="chk ${S.picked.has(id)?"x":""}"></span>`:""}<span class="c" style="min-width:2.6em;text-align:right">${i+1}</span>
+    <span class="n">${esc(t.title)} — ${esc(t.artist)}</span><span class="c">${t.bpm} ${t.key}</span></div>`}).join("")||`<div class="r dis">Empty playlist</div>`;
+  $("multi").textContent=S.multi?`Done (${S.picked.size})`:"Select";
+  const dt=S.decks[S.deck].track;
+  $("dest").innerHTML=S.fav.slice(0,7).map(id=>{const n=N(id);return n?`<button data-dest="${id}" class="${n.t.includes(dt)?"has":""}">${esc(n.name)}</button>`:""}).join("")+`<button data-dest="more">+ …</button>`;
+  document.querySelectorAll("#deckSeg button").forEach(b=>b.classList.toggle("on",+b.dataset.d===S.deck));
+  document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.m===S.mode));
+  renderOverlay();
+}
+function selTracks(){const pl=N(S.cur);if(S.multi&&S.picked.size)return[...S.picked];return pl?.t.length?[pl.t[S.sel]]:[]}
+
+function renderOverlay(){const o=S.overlay,el=$("overlay");if(!o){el.innerHTML="";return}
+  if(o.kind==="options"){const ids=selTracks(),one=ids.length===1?tracks[ids[0]]:null,src=N(S.cur),cont=one?containing(one.id).length:0;
+    const items=[["add","Add to playlist…"],["move",`Move to playlist…  (from ${src.name})`],["remove",`Remove from ${src.name}`],
+      ["contains",`Show containing playlists (${one?cont:"—"})`,!one],["create","Create playlist…"],["undo",S.hist.length?`Undo: "${S.hist.at(-1).label}"`:"Undo",!S.hist.length]];
+    o.items=items;el.innerHTML=dlg("Track options",one?`${one.title} · ${one.artist}`:`${ids.length} tracks`,
+      items.map(([k,l,dis],i)=>`<div class="r ${i===o.i?"on":""} ${dis?"dis":""}" data-o="${k}">${esc(l)}</div>`).join(""),`<button data-x>Back</button>`)}
+  if(o.kind==="picker"){const tab=o.tab||"recent";const ids=o.tracks;const q=(o.q||"").toLowerCase();
+    let list=tab==="recent"?S.recent:tab==="fav"?S.fav:[];let html="";
+    const row=(n,depth=0)=>{const has=ids.length===1&&!n.f&&n.t.includes(ids[0]);
+      return `<div class="r ${n.f?"dis":""}" data-pick="${n.f?"":n.id}" style="padding-left:${12+depth*16}px"><span class="n">${n.f?"▸ ":""}${esc(tab==="all"?n.name:path(n.id))}</span>${has?'<span class="tag">✓ already here</span>':""}${n.f?"":`<span class="c">${n.t.length}</span>`}</div>`};
+    if(tab==="all"){const walk=(p,d)=>kids(p).forEach(n=>{html+=row(n,d);if(n.f)walk(n.id,d+1)});walk(0,0)}
+    else if(tab==="search"){html=nodes.filter(n=>!n.f&&n.name.toLowerCase().includes(q)).map(n=>row(n)).join("")}
+    else html=list.map(N).filter(Boolean).map(n=>row(n)).join("")||`<div class="r dis">${tab==="recent"?"No recent destinations yet":"No favourites"}</div>`;
+    html+=`<div class="r" data-new>+ New playlist…</div>`;
+    el.innerHTML=dlg(o.verb==="move"?"Move to playlist":"Add to playlist",ids.length===1?tracks[ids[0]].title:`${ids.length} tracks`,
+      `<div class="tabs">${["recent","fav","all","search"].map(t=>`<button data-tab="${t}" class="${t===tab?"pri":""}">${{recent:"Recent",fav:"Favourites",all:"All",search:"Search"}[t]}</button>`).join("")}
+      ${tab==="search"?`<input id="q" placeholder="Playlist name" value="${esc(o.q||"")}">`:""}</div>${html}`,`<button data-x>Back</button>`);
+    if(tab==="search"){const q=$("q");q.focus();q.setSelectionRange(q.value.length,q.value.length);q.oninput=e=>{o.q=e.target.value;renderOverlay()}}}
+  if(o.kind==="contains"){const t=tracks[o.track];el.innerHTML=dlg("Containing playlists",t.title,containing(t.id).map(id=>`<div class="r" data-goto="${id}"><span class="n">${esc(path(id))}</span></div>`).join(""),`<button data-x>Back</button>`)}
+  if(o.kind==="name"){el.innerHTML=dlg(o.title,o.sub||"",`<div class="tabs"><input id="nm" value="${esc(o.value||"")}" maxlength="255"></div>`,`<button data-x>Cancel</button><button class="pri" id="ok">OK</button>`);
+    const i=$("nm");i.focus();i.onkeydown=e=>{if(e.key==="Enter")$("ok").click()};$("ok").onclick=()=>o.done(i.value)}
+  if(o.kind==="confirm"){el.innerHTML=dlg(o.title,"",`<p style="padding:14px;margin:0;line-height:1.5">${esc(o.text)}</p>`,`<button data-x>Cancel</button><button class="pri" id="ok">${esc(o.ok)}</button>`);$("ok").onclick=o.done}
+}
+function dlg(t,sub,body,foot){return `<div class="ov" data-bg><div class="dlg" role="dialog" aria-label="${esc(t)}"><h3>${esc(t)}<span class="sub">${esc(sub)}</span></h3><div class="body">${body}</div><div class="foot">${foot}</div></div></div>`}
+
+// --- actions ---
+function close(){S.overlay=null;render()}
+function openPicker(verb,trackIds,src){S.overlay={kind:"picker",verb,tracks:trackIds,src,tab:S.recent.length?"recent":"fav"};render()}
+function choose(pid){const o=S.overlay;if(o.verb==="move")opMove(o.src,pid,o.tracks);else opAdd(pid,o.tracks);S.picked.clear();S.multi=false;close()}
+function option(k){const ids=selTracks();if(!ids.length)return;const src=S.cur;
+  if(k==="add")openPicker("add",ids);
+  if(k==="move")openPicker("move",ids,src);
+  if(k==="remove"){opRemove(src,ids);S.picked.clear();S.multi=false;close()}
+  if(k==="contains"&&ids.length===1){S.overlay={kind:"contains",track:ids[0]};render()}
+  if(k==="create"){S.overlay={kind:"name",title:"Create playlist",sub:"in SETS",done:v=>{const id=opCreate(v,1);if(id){S.fav.push(id);toast(`Created ${v.trim()}`)}close()}};render()}
+  if(k==="undo"&&S.hist.length){doUndo();close()}}
+function classify(pid){const d=S.decks[S.deck];
+  if(S.mode==="move"&&d.src&&N(d.src)&&d.src!==pid){opMove(d.src,pid,[d.track]);d.src=pid}
+  else{if(S.mode==="move")log("MOVE without a unique source playlist: copied instead");opAdd(pid,[d.track])}render()}
+
+document.addEventListener("click",e=>{const t=e.target.closest("[data-n],[data-i],[data-d],[data-m],[data-dest],[data-o],[data-pick],[data-tab],[data-goto],[data-new],[data-x],[data-bg]");if(!t)return;
+  const ds=t.dataset;
+  if("bg" in ds&&e.target!==t)return;
+  if("x" in ds||"bg" in ds)return close();
+  if(ds.n){const n=N(+ds.n);if(n.f)S.open.has(n.id)?S.open.delete(n.id):S.open.add(n.id);else{S.cur=n.id;S.sel=0;S.picked.clear()}return render()}
+  if(ds.i){const i=+ds.i;S.sel=i;if(S.multi){const id=N(S.cur).t[i];S.picked.has(id)?S.picked.delete(id):S.picked.add(id)}return render()}
+  if(ds.d!==undefined&&t.closest("#deckSeg,.decks")){S.deck=+ds.d;return render()}
+  if(ds.m){S.mode=ds.m;return render()}
+  if(ds.dest){if(ds.dest==="more")return openPicker(S.mode==="move"&&S.decks[S.deck].src?"move":"add",[S.decks[S.deck].track],S.decks[S.deck].src);return classify(+ds.dest)}
+  if(ds.o){if(!t.classList.contains("dis"))option(ds.o);return}
+  if(ds.pick){return choose(+ds.pick)}
+  if(ds.tab){S.overlay.tab=ds.tab;return render()}
+  if(ds.goto){S.cur=+ds.goto;S.sel=Math.max(0,N(S.cur).t.indexOf(S.overlay.track));return close()}
+  if("new" in ds){const o=S.overlay;S.overlay={kind:"name",title:"New playlist",sub:"in SETS",done:v=>{const id=opCreate(v,1);S.overlay=o;if(id){S.fav.push(id);choose(id)}else render()}};render()}
+});
+$("opts").onclick=()=>{if(selTracks().length){S.overlay={kind:"options",i:0};render()}};
+$("multi").onclick=()=>{if(S.multi&&S.picked.size){S.overlay={kind:"options",i:0};return render()}S.multi=!S.multi;S.picked.clear();render()};
+$("undo").onclick=doUndo;
+// long press on a track row = Track options
+let lp;document.addEventListener("pointerdown",e=>{const r=e.target.closest("#tracks [data-i]");if(!r)return;lp=setTimeout(()=>{S.sel=+r.dataset.i;S.overlay={kind:"options",i:0};render()},550)});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>clearTimeout(lp)));
+document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;const o=S.overlay;
+  if(e.key==="Escape"||e.key==="Backspace"){if(o){e.preventDefault();close()}return}
+  if(o&&o.kind==="options"){if(e.key==="ArrowDown"){o.i=(o.i+1)%o.items.length;render()}if(e.key==="ArrowUp"){o.i=(o.i+o.items.length-1)%o.items.length;render()}
+    if(e.key==="Enter"&&!o.items[o.i][2])option(o.items[o.i][0]);e.preventDefault();return}
+  if(o)return;const pl=N(S.cur);
+  if(e.key==="ArrowDown"){S.sel=Math.min(S.sel+1,pl.t.length-1);render();e.preventDefault()}
+  if(e.key==="ArrowUp"){S.sel=Math.max(S.sel-1,0);render();e.preventDefault()}
+  if(e.key==="Enter"||e.key.toLowerCase()==="o"){if(pl.t.length){S.overlay={kind:"options",i:0};render()}}
+  if(e.key.toLowerCase()==="l"||e.key.toLowerCase()==="r"){const d=e.key.toLowerCase()==="l"?0:1;if(pl.t.length){S.decks[d]={track:pl.t[S.sel],src:S.cur};S.deck=d;log(`LOAD deck ${d+1}: ${tracks[pl.t[S.sel]].title}`);render()}}
+});
+render();log("Example library loaded (simulation)");
+})();
+</script>
