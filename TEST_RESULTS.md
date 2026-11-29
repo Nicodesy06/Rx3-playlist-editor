@@ -4,7 +4,8 @@
 
 | Livello | Stato |
 |---|---|
-| L1 – laboratorio | **89/89 superati** (con oracoli), 82 superati + 3 saltati senza oracoli |
+| L1 – laboratorio | **105/105 superati** (con oracoli e build del toolkit) |
+| L1b – modulo console su host | superato: build ARM del toolkit con il modulo; nessun test del toolkit nuovo in errore |
 | L2 – compatibilità rekordbox | **non eseguito** (serve rekordbox e un export dell'utente) |
 | L3 – hardware XDJ-RX3 | **non eseguito** (nessun accesso; richiede autorizzazione) |
 
@@ -45,6 +46,18 @@ Export reali modificati e riletti da entrambi gli oracoli: `fragmede one-song-ex
 | Riproduzione senza interruzioni | **non verificabile in laboratorio** | L3 H4 |
 | Browser non mostra dati obsoleti | **non verificabile in laboratorio** | L3 |
 | Rollback funziona | baseline e backup ripristinabili; undo esatto | — |
+
+## Modulo console — 2026-11-29
+
+| Verifica | Esito |
+|---|---|
+| `make -C native/libmgr arm`: compilazione ARMv7 freestanding con i flag del toolkit | OK; import: `open read lseek close write fsync memcpy memset memcmp __aeabi_uidiv` |
+| `tools/build_toolkit.sh`: `make hook` del toolkit con il modulo | OK, `librx3_core.so` ELF 32-bit ARM EABI5 |
+| Suite del toolkit (492 test) con modulo e core patch | 8 fallimenti, **identici a quelli del toolkit originale** sulla stessa macchina (mancano `pycdlib`, `hexdump` e la sorgente della chiave); 0 nuovi |
+| `test_native.py` (8): motore C contro motore Python, lookup di percorsi Unicode, tap/MOVE/UNDO → journal → `apply_console`, idempotenza, re-export, chiavetta non scrivibile, 5 export reali | superati con ASan/UBSan |
+| `test_toolkit_module.py` (4): modulo compilato su host con servizi finti (loader sincrono, pannello, notifiche, impostazioni) | superati con ASan/UBSan: registrazione della riga, didascalie, stati accesi per deck, COPY/MOVE dal menu Utility, UNDO, traccia di un'altra chiavetta, "NO LIBRARY", ricarica dopo una modifica dell'export |
+| Disegno e tocco sul display reale | **non verificato** (L3 H10) |
+| Effetto sull'audio | **non verificato** (L3 H11) |
 
 ## Prestazioni (host, non RX3)
 

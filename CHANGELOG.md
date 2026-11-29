@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0.dev0] — 2026-11-29
+
+Classificazione: **sperimentale**. Modulo console compilato e testato su host, **non eseguito su hardware**.
+
+### Aggiunto
+- `native/libmgr`: motore console in C freestanding (nessuna allocazione, solo la libc esportata da `rbp`): lettura read-only di `export.pdb`, riconoscimento della traccia caricata dal percorso, stato virtuale delle destinazioni rapide, tap/MOVE/UNDO scritti in `RX3LM/console.jsonl`.
+- `toolkit/library-manager`: modulo Tratosca/rx3-toolkit con la scheda LIBRARY (pannello nativo), notifiche, opzioni Utility `LIBRARY TAP` e `LIBRARY BUTTONS`, artwork delle schede derivata dalle schede native.
+- `toolkit/core-library-tab.patch`: estensione minima del core (5 immagini di scheda) con i relativi test del toolkit.
+- `tools/build_toolkit.sh`, `tools/make_tab_art.py`, `tools/preview_library.py`.
+- `rx3lm console`, `rx3lm quick`; `sync --apply` applica prima le modifiche fatte sulla console.
+- Test: motore C contro Python (anche su 5 export reali), modulo compilato su host con servizi simulati.
+
 ## [0.1.0.dev0] — 2026-11-28
 
 Classificazione: **sperimentale / testato in simulazione**. Nulla è validato su hardware o su rekordbox desktop.

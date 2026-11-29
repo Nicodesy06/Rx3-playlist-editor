@@ -60,4 +60,9 @@ Regole: chiavetta dedicata, libreria di prova, firmware annotato, nessuna instal
 | H8 | 5000 tracce, playlist annidate | tempi di apertura e commit accettabili |
 | H9 | Beat Sync, Quantize, Hot Cue, Loop, Beat FX, Color FX, Touch Preview, MASTER REC durante le operazioni | nessuna regressione |
 
-Una funzione che fallisce H4 o H9 non entra nella release.
+| H10 | Scheda LIBRARY: appare `KEY \| LIBRARY` (DARK e LIGHT), tocchi, MOVE da Utility, UNDO, notifiche | stato corretto, nessun dropout, `console.jsonl` coerente |
+| H11 | Tocchi durante la riproduzione su entrambi i deck, ripetuti (×50) | nessun dropout; tempo tra tocco e accensione del pulsante |
+| H12 | Estrazione della chiavetta subito dopo un tocco | al massimo l'ultima riga del journal è troncata e ignorata |
+| H13 | `rx3lm sync --apply` a casa, poi chiavetta di nuovo nella console | browser nativo e scheda mostrano lo stesso stato |
+
+Una funzione che fallisce H4, H9 o H11 non entra nella release.

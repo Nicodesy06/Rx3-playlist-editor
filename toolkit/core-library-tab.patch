@@ -1,0 +1,82 @@
+diff --git a/mod/modules/core/rx3_core_hook.c b/mod/modules/core/rx3_core_hook.c
+index d9cf0c1..3c8a39a 100644
+--- a/mod/modules/core/rx3_core_hook.c
++++ b/mod/modules/core/rx3_core_hook.c
+@@ -53,7 +53,14 @@
+ #define TAB_IMAGE_SINGLE_KEY_SELECTED 0x1608u
+ #define TAB_IMAGE_SINGLE_STEMS_NONE 0x1609u
+ #define TAB_IMAGE_SINGLE_STEMS_SELECTED 0x160au
+-#define TAB_IMAGE_COUNT 11u
++/* LIBRARY (library-manager) takes the right-hand position in place of STEMS
++   and brings its own five images, still below the glyph block at 0x1610. */
++#define TAB_IMAGE_LIBRARY 0x160bu
++#define TAB_IMAGE_KEY_LIBRARY 0x160cu
++#define TAB_IMAGE_NONE_LIBRARY 0x160du
++#define TAB_IMAGE_SINGLE_LIBRARY_NONE 0x160eu
++#define TAB_IMAGE_SINGLE_LIBRARY_SELECTED 0x160fu
++#define TAB_IMAGE_COUNT 16u
+ /* Share the STATUS / BEAT FX top border; stop touches before that lower row. */
+ #define CUSTOM_TAB_OFFSET_Y 21u
+ #define CUSTOM_TAB_TOUCH_BOTTOM 431
+@@ -921,13 +928,18 @@ static uint32_t performance_tab_image(const struct rx3_pad_row *left,
+                                       unsigned int panel)
+ {
+     if (!left && !right) return 0u;
++    int library = right && right->tab_image == TAB_IMAGE_LIBRARY;
+     if (left && right) {
+         const struct rx3_pad_row *active = panel == left->panel_id ? left :
+                                            panel == right->panel_id ? right : 0;
+-        return active ? active->tab_image : TAB_IMAGE_KEY_NONE;
++        if (!active) return library ? TAB_IMAGE_NONE_LIBRARY : TAB_IMAGE_KEY_NONE;
++        if (active == left && library) return TAB_IMAGE_KEY_LIBRARY;
++        return active->tab_image;
+     }
+     if (left) return panel == left->panel_id ?
+                      TAB_IMAGE_SINGLE_KEY_SELECTED : TAB_IMAGE_SINGLE_KEY_NONE;
++    if (library) return panel == right->panel_id ?
++                     TAB_IMAGE_SINGLE_LIBRARY_SELECTED : TAB_IMAGE_SINGLE_LIBRARY_NONE;
+     return panel == right->panel_id ?
+            TAB_IMAGE_SINGLE_STEMS_SELECTED : TAB_IMAGE_SINGLE_STEMS_NONE;
+ }
+diff --git a/tests/test_module_boundaries.py b/tests/test_module_boundaries.py
+index 02e917e..2b5588b 100644
+--- a/tests/test_module_boundaries.py
++++ b/tests/test_module_boundaries.py
+@@ -69,7 +69,7 @@ class ModuleBoundaryTests(unittest.TestCase):
+                 slots.add(slot)
+                 self.assertIn(name+'.rgb565', packaged)
+                 self.assertIn(name+'-light.rgb565', packaged)
+-        self.assertEqual(slots, {f'{i:02d}' for i in range(11)})
++        self.assertEqual(slots, {f'{i:02d}' for i in range(16)})
+ 
+     def test_asshole_module_links_alone_and_releases_partial_artwork(self):
+         self.run_units(r'''
+diff --git a/tests/test_runtime_transitions.py b/tests/test_runtime_transitions.py
+index 48cd756..8954d05 100644
+--- a/tests/test_runtime_transitions.py
++++ b/tests/test_runtime_transitions.py
+@@ -995,12 +995,23 @@ int main(void){
+ #define TAB_IMAGE_SINGLE_KEY_SELECTED 0x1608u
+ #define TAB_IMAGE_SINGLE_STEMS_NONE 0x1609u
+ #define TAB_IMAGE_SINGLE_STEMS_SELECTED 0x160au
++#define TAB_IMAGE_LIBRARY 0x160bu
++#define TAB_IMAGE_KEY_LIBRARY 0x160cu
++#define TAB_IMAGE_NONE_LIBRARY 0x160du
++#define TAB_IMAGE_SINGLE_LIBRARY_NONE 0x160eu
++#define TAB_IMAGE_SINGLE_LIBRARY_SELECTED 0x160fu
+ #define STATUS_PANEL 3u
+ struct rx3_pad_row {unsigned panel_id,tab_image;};
+ ''' + function(core, "performance_tab_image") +
+             function(core, "performance_status_image") + r'''
+ int main(void) {
+-    struct rx3_pad_row key={1,TAB_IMAGE_KEY},stems={2,TAB_IMAGE_STEMS};
++    struct rx3_pad_row key={1,TAB_IMAGE_KEY},stems={2,TAB_IMAGE_STEMS},library={2,TAB_IMAGE_LIBRARY};
++    /* LIBRARY in the right-hand position brings its own artwork in every state. */
++    assert(performance_tab_image(&key,&library,0)==TAB_IMAGE_NONE_LIBRARY);
++    assert(performance_tab_image(&key,&library,1)==TAB_IMAGE_KEY_LIBRARY);
++    assert(performance_tab_image(&key,&library,2)==TAB_IMAGE_LIBRARY);
++    assert(performance_tab_image(0,&library,0)==TAB_IMAGE_SINGLE_LIBRARY_NONE);
++    assert(performance_tab_image(0,&library,2)==TAB_IMAGE_SINGLE_LIBRARY_SELECTED);
+     const unsigned none[]={0,TAB_IMAGE_SINGLE_KEY_NONE,
+                             TAB_IMAGE_SINGLE_STEMS_NONE,TAB_IMAGE_KEY_NONE};
+     for(unsigned key_on=0;key_on<2;key_on++)

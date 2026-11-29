@@ -37,43 +37,37 @@ Il codice di questo repository oggi implementa **la colonna di destra e il motor
 | `rx3lm.cli` | interfaccia operatore del laboratorio | testato |
 | `simulator/` | simulatore del flusso UI | **solo simulazione** |
 
-## 3. Modulo console (progetto, non implementato)
+## 3. Modulo console (v1 implementata, non provata su hardware)
 
-Basato sul framework moduli di Tratosca/rx3-toolkit (API core v23), per restare reversibile e non flashare nulla.
+Costruito nel framework moduli di Tratosca/rx3-toolkit (API core v23, commit fissato `692c757`) da `tools/build_toolkit.sh`.
 
 ```
-mod/modules/library-manager/<fw>/
-  manifest.json        requires: core
-  module.sh            prepare: verifica rbp sha1, spazio, presenza export.pdb
-  rx3_libmgr_module.c  descriptor rx3_module {start, stop, tick, track_did_load}
-  libmgr_engine.c      porting C di rx3lm.pdb (nessuna allocazione nel thread UI)
-  libmgr_wal.c         stesso formato WAL/journal del Python (test incrociati)
-  libmgr_ui.c          pannello TRACK OPTIONS, destination picker, quick classify
+toolkit/library-manager/
+  manifest.json                 requires core · conflicts stems · opzioni Utility mode/buttons
+  module.sh                     link /tmp/rx3-libmgr → chiavetta, export opzioni, artwork slot 11–15
+  rx3_library_manager_module.c  riga del pannello, job sul loader, notifiche, impostazioni
+  assets/*.rgb565               schede LIBRARY (derivate dalle schede native, + conversione LIGHT)
+toolkit/core-library-tab.patch  5 ID immagine 0x160b–0x160f + selezione in performance_tab_image()
+native/libmgr/lm.c, lm.h        motore condiviso con i test host
 ```
 
-### Thread e priorità
+### Thread
 
-| Attività | Thread | Regole |
+| Attività | Thread | Regole rispettate |
 |---|---|---|
-| Input (pad, tasti, touch) | thread input di `rbp` (handler del core) | accodare e tornare subito; nessun I/O |
-| Disegno pannelli | render thread | legge solo snapshot immutabili |
-| `tick()` ogni 50 ms | watcher del core | controlla code/esiti, posta notice |
-| Operazioni DB (S2/S3) | **worker nostro**, SCHED_OTHER, nice 19, ioprio idle, affinità CPU 0–2 | unico proprietario di file e WAL |
-| Operazioni DB (S1) | **thread server DB di `rbp`** (come già fa il core per i metadati) | mai concorrente con chiamate DeviceSQL guardate |
+| `fire()` (tocco) | input di `rbp` | accoda un job, nessun I/O |
+| `caption` / `is_on` / `kind` | render | legge solo atomici pubblicati |
+| `track_did_load()` | caricamento nativo | copia il percorso (seqlock), accoda un job |
+| `tick()` ogni 50 ms | watcher del core | lettura impostazione MOVE (1 s), ricarica se manca la libreria (2 s), controllo modifiche dell'export (5 s) |
+| lettura export, journal, tap, undo | **loader worker del core** (seriale, fuori dai thread del player) | unico proprietario di `lib` e dei file |
 
-### Strategie di scrittura e attivazione
+### Strategia di scrittura: S3 (solo journal)
 
-```
-             verificata S1 (Phase 3+5)?
-                  │ sì                       │ no
-     operazioni via motore nativo      journal subito (S3) ── pannello mostra stato virtuale
-     + refresh browser nativo           │
-                                        └─ punto sicuro? (nessun deck carica da questa USB,
-                                           nessun caricamento in corso) ──► S2: commit WAL
-                                           + rilettura DB (connect/mount) ──► browser aggiornato
-```
+La console non scrive mai `export.pdb`: lo legge read-only e aggiunge righe a `RX3LM/console.jsonl` (append + fsync). Lo stato virtuale (export + tocchi) è ciò che la scheda mostra. Il computer applica il journal con lo storage crash-safe (WAL) e poi sincronizza la Collection. S1 (motore nativo di `rbp`) e S2 (scrittura ai punti sicuri) restano gli sviluppi successivi: servono perché anche il browser nativo mostri subito le modifiche.
 
-Ogni funzionalità parte read-only (Show containing playlists usa solo letture) e passa alle scritture solo dopo la validazione hardware (Phase 6). Le metriche richieste (CPU, memoria, latenza I/O, dropout, tempo di commit, tempo di refresh) sono raccolte dal worker e scritte nel log di sessione solo se il modulo di logging è attivo.
+### Memoria
+
+Statica, nessuna allocazione: ~1 MiB per la tabella delle tracce (65 536 slot), ~370 KiB per l'albero (4 096 nodi), 16 KiB di bitset per ciascuna delle fino a 6 destinazioni. Limiti: 32 768 tracce, track id < 131 072.
 
 ## 4. Formato condiviso Python ↔ C
 

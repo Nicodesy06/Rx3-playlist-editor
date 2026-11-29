@@ -2,7 +2,9 @@
 
 Gestione delle playlist rekordbox direttamente dalla Pioneer DJ XDJ-RX3: aggiungere, spostare, rimuovere, creare e classificare tracce durante il mix, e ritrovare tutto nella Collection di rekordbox.
 
-> **Stato (2026-11-28): Phase 0 e Phase 1 completate.** Esiste un laboratorio funzionante e testato sul computer (motore del database USB, journal, recovery, sincronizzazione con rekordbox). **Nessun codice gira ancora sulla console** e niente è stato testato su una XDJ-RX3 o su rekordbox desktop. Non è un prodotto: non dichiararlo completato.
+> **Stato (2026-11-29):** laboratorio completo sul computer e **primo modulo per la console costruito**: una scheda **LIBRARY** su ogni deck, caricata dalla chiavetta tramite Tratosca/rx3-toolkit. Niente viene flashato: togli la chiavetta e la console torna originale. Il modulo compila nella vera libreria ARM del toolkit e supera i test host, ma **non è ancora stato eseguito su una XDJ-RX3** né su rekordbox desktop. Non è un prodotto finito.
+
+![Anteprima della scheda LIBRARY](docs/mockups/library-tab-preview.png)
 
 ## Cosa c'è
 
@@ -15,11 +17,15 @@ Gestione delle playlist rekordbox direttamente dalla Pioneer DJ XDJ-RX3: aggiung
 | Desktop Sync Bridge (merge a 3 vie, Route A/B/D) | testato in simulazione; Route A non testata su un master.db reale | `src/rx3lm/sync/` |
 | CLI di laboratorio | testata | `rx3lm` |
 | Simulatore del flusso UI | **solo simulazione** | [`simulator/index.html`](simulator/index.html) |
-| Modulo per la console | **progettato, non implementato** | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Motore console in C (lettura export, journal, MOVE/UNDO) | testato su host con ASan/UBSan contro il motore Python; compila per ARMv7 | `native/libmgr/` |
+| Modulo console "Library Manager" (scheda LIBRARY) | compila nella libreria ARM del toolkit; test host del modulo; **non eseguito su hardware** | `toolkit/` |
+| Tasto EDIT nella barra del browser | **progettato (v2)**, serve la Phase 3 | [UX_DESIGN.md](UX_DESIGN.md) §4 |
 
 ## Il percorso verso la console, in breve
 
 La RX3 esegue un'unica applicazione Linux (`rbp`) su ARMv7. Il progetto [Tratosca/rx3-toolkit](https://github.com/Tratosca/rx3-toolkit) usa il meccanismo di manutenzione del costruttore (`autoexec.bin` su chiavetta) per caricare moduli nativi in RAM, senza flashare nulla: togli la chiavetta, riavvia, la console è originale. RX3 Library Manager è progettato come un modulo di quel framework. Il punto aperto è come scrivere sul database mentre `rbp` lo usa: le tre strategie (motore nativo, punti sicuri, solo journal) e i loro rischi sono in [FEASIBILITY_REPORT.md](FEASIBILITY_REPORT.md) §4.
+
+**Sulla console (v1):** scheda LIBRARY. Un tocco aggiunge la traccia del deck a una playlist; un tocco su un pulsante acceso la toglie; con MOVE la sposta; UNDO annulla. I tocchi vengono salvati sulla chiavetta e applicati a rekordbox dal computer con `rx3lm sync`. Dettagli in [UX_DESIGN.md](UX_DESIGN.md).
 
 **Disponibile già oggi, senza modificare la console** (Route D): usa la Tag List nativa e *CREATE PLAYLIST* sulla RX3; a casa `rx3lm sync` versa ogni `TAG LIST xxx` nella playlist della Collection che scegli.
 
@@ -54,7 +60,7 @@ Dettagli: [INSTALLATION.md](INSTALLATION.md).
 
 ## Maturità del codice
 
-- **Sperimentale**: `sync/masterdb.py` (Route A), tutto ciò che riguarda la console.
+- **Sperimentale**: `sync/masterdb.py` (Route A), modulo console (`toolkit/`, `native/`) finché non viene provato su hardware.
 - **Testato in simulazione**: tutto il resto di `src/rx3lm/`.
 - **Validato su hardware**: nulla.
 

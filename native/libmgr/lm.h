@@ -29,7 +29,7 @@
 #define LM_MAX_NODES       4096u
 #define LM_NAME_UNITS      40u
 #define LM_MAX_QUICK       6u
-#define LM_CAPTION         12u        /* ASCII caption incl. terminator */
+#define LM_CAPTION         24u        /* ASCII caption incl. terminator */
 #define LM_PATH_MAX        1024u
 #define LM_UNDO_DEPTH      32u
 #define LM_GROUP_OPS       (LM_MAX_QUICK + 1u)
