@@ -62,6 +62,24 @@ def cmd_contains(st: Stick, a) -> None:
         print("/".join(lib.path(pid)))
 
 
+def cmd_console(st: Stick, a) -> int:
+    from .console import apply_console, pending_groups
+    groups = pending_groups(st)
+    for gid, ops in groups:
+        for r in ops:
+            print(f"{gid}  {r['type']:6s} {r.get('track_path')}  ->  {r.get('playlist_path')}")
+    if not groups:
+        print("no pending console edits")
+        return 0
+    if a.apply or a.dry_run:
+        rep = apply_console(st, dry_run=a.dry_run)
+        print(f"{'would apply' if a.dry_run else 'applied'} {rep.operations} operation(s) "
+              f"from {len(rep.applied_groups)} console action(s)")
+        for msg in rep.skipped:
+            print(f"  skipped: {msg}")
+    return 0
+
+
 def cmd_sync(st: Stick, a) -> int:
     from .sync import bridge
     resolutions = {}
@@ -74,6 +92,11 @@ def cmd_sync(st: Stick, a) -> int:
     else:
         from .sync.masterdb import MasterDbDesktop
         desk = MasterDbDesktop(a.masterdb or None)
+    from .console import apply_console
+    if a.apply:
+        rep = apply_console(st)
+        if rep.applied_groups:
+            print(f"applied {rep.operations} console edit(s) to the stick first")
     archived = [o for o in st.journal.ops() if o.get("archived") and not o.get("synced")]
     plan = bridge.prepare(st, desk, resolutions)
     if archived:
@@ -131,6 +154,10 @@ def main(argv: list[str] | None = None) -> int:
     sp.add_argument("--yes", action="store_true", help="confirm deletion"); sp.add_argument("--dry-run", action="store_true")
     sp = sub.add_parser("reorder"); sp.add_argument("playlist"); sp.add_argument("from_pos", type=int)
     sp.add_argument("to_pos", type=int); sp.add_argument("--dry-run", action="store_true")
+    sp = sub.add_parser("console", help="show / apply the edits made on the RX3")
+    sp.add_argument("--apply", action="store_true"); sp.add_argument("--dry-run", action="store_true")
+    sp = sub.add_parser("quick", help="show or set the LIBRARY tab destinations (max 6)")
+    sp.add_argument("playlists", nargs="*")
     sp = sub.add_parser("sync", help="plan (and optionally apply) stick -> rekordbox Collection")
     src = sp.add_mutually_exclusive_group(required=True)
     src.add_argument("--collection-xml", help="rekordbox 'Export Collection in xml format' file (Route B)")
@@ -163,6 +190,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{o['op_id'][:8]} {o['status']:10s} {o['type']:9s} {json.dumps(o['params'], ensure_ascii=False)}")
         elif a.cmd == "sync":
             return cmd_sync(st, a)
+        elif a.cmd == "console":
+            return cmd_console(st, a)
+        elif a.cmd == "quick":
+            from .console import read_quick, write_quick
+            for path in (write_quick(st, a.playlists) if a.playlists else read_quick(st)):
+                print(path)
         elif a.cmd == "undo":
             print(f"undone via {undo_last(st)}")
         else:

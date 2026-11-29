@@ -8,3 +8,4 @@ dist/
 # never commit vendor material
 local/
 *.key
+build/
