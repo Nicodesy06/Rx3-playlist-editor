@@ -5,8 +5,10 @@
 /* Layout: one 16:10 "console screen" — deck strip on top, browser (tree | tracks) in the middle,
    CLASSIFY strip at the bottom; overlays (options, picker, confirm) float inside the screen. */
 :root{
-  --ground:#0b0c0e; --screen:#121417; --row:#1a1d22; --line:#2a2e35;
-  --text:#e9ebee; --dim:#8d939c; --sel:#ff7a1a; --sel-ink:#140a02; --ok:#52c27a; --warn:#e8b13b;
+  /* Pad colours measured from the console's own artwork (toolkit glyph atlas). */
+  --ground:#0a0a0a; --screen:#000000; --row:#141414; --line:#2b2b2b;
+  --text:#e6e6e6; --dim:#8a8c8a; --sel:#007de6; --sel-ink:#ffffff; --ok:#3fb36b; --warn:#e8b13b;
+  --tab:#807c7b; --pad-ink:#a0a4a0;
   --f-ui:"Archivo Narrow","Helvetica Neue","Arial Narrow",Arial,sans-serif;
   --f-head:"Archivo","Helvetica Neue",Arial,sans-serif;
   --f-num:"JetBrains Mono",ui-monospace,Menlo,monospace;
@@ -45,7 +47,17 @@ h1{font-family:var(--f-head);font-size:1.35rem;margin:0;letter-spacing:.02em;tex
 button{font:inherit;color:var(--text);background:var(--row);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;min-height:36px}
 button:hover{border-color:var(--dim)} button:focus-visible,.r:focus-visible{outline:2px solid var(--sel);outline-offset:-2px}
 button.pri{background:var(--sel);color:var(--sel-ink);border-color:var(--sel);font-weight:700}
-.classify{border-top:1px solid var(--line);padding:8px 12px;display:grid;gap:8px}
+.classify{border-top:1px solid var(--line);padding:8px 12px 10px;display:grid;grid-template-columns:1fr 1fr;gap:10px 24px}
+@media (max-width:760px){.classify{grid-template-columns:1fr}}
+.half{display:grid;gap:8px;min-width:0}
+.tabs2{display:inline-grid;grid-template-columns:1fr 1fr;width:180px;max-width:100%;height:42px;border:2px solid var(--tab);font-family:var(--f-head);font-weight:500}
+.tabs2 span{display:grid;place-items:center;color:var(--dim);font-size:1.05rem}
+.tabs2 span.on{background:var(--tab);color:#000}
+.padrow{display:grid;gap:0;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.padrow button{background:transparent;border:0;border-radius:0;color:var(--pad-ink);font-family:var(--f-head);font-size:1.05rem;min-height:40px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.padrow button.lit{background:var(--sel);color:var(--sel-ink)}
+.padrow button:focus-visible{outline:2px solid var(--sel);outline-offset:-2px}
+.utility{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:.85rem;color:var(--dim)}
 .cl-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
 .seg button{border:0;border-radius:0;min-height:30px;padding:4px 10px;font-size:.8rem}
@@ -64,7 +76,7 @@ button.pri{background:var(--sel);color:var(--sel-ink);border-color:var(--sel);fo
 .tabs input{flex:1;min-width:120px;background:var(--row);border:1px solid var(--line);color:var(--text);font:inherit;padding:6px 10px;border-radius:4px}
 .tag{font-size:.75rem;color:var(--ok);letter-spacing:.06em}
 .r.dis{color:var(--dim);cursor:default}
-.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--text);color:var(--screen);padding:10px 14px;border-radius:4px;font-weight:600;
+.toast{position:absolute;left:50%;top:78px;transform:translateX(-50%);background:var(--text);color:var(--screen);padding:10px 14px;border-radius:4px;font-weight:600;
   display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px)}
 .toast button{background:var(--screen);color:var(--text);min-height:30px;padding:2px 10px}
 .side{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
@@ -79,7 +91,7 @@ kbd{font-family:var(--f-num);font-size:.8rem;border:1px solid var(--line);border
 
 <div class="wrap">
   <header>
-    <h1>RX3 Library Manager · workflow simulator</h1>
+    <h1>RX3 Library Manager · LIBRARY tab simulator</h1>
     <span class="badge">Simulator · not firmware</span>
   </header>
 
@@ -89,26 +101,22 @@ kbd{font-family:var(--f-num);font-size:.8rem;border:1px solid var(--line);border
       <div class="pane tree"><h2>Playlist</h2><div id="tree"></div></div>
       <div class="pane"><h2><span id="plTitle">—</span><span style="display:flex;gap:6px">
         <button id="multi" title="Select several tracks">Select</button>
-        <button id="opts" class="pri" title="Track options (O)">Options</button></span></h2>
+        <button id="opts" class="pri" title="Planned v2: EDIT in the browser's top bar (O)">EDIT · v2</button></span></h2>
         <div id="tracks"></div></div>
     </div>
-    <div class="classify">
-      <div class="cl-top">Classify
-        <span class="seg" id="deckSeg"><button data-d="0" class="on">Deck 1</button><button data-d="1">Deck 2</button></span>
-        <span class="seg" id="modeSeg"><button data-m="copy" class="on">Copy</button><button data-m="move">Move</button></span>
-        <span class="spacer"></span><button id="undo">Undo</button>
-      </div>
-      <div class="dest" id="dest"></div>
-    </div>
+    <div class="classify" id="libtabs"></div>
     <div id="overlay"></div>
     <div id="toast"></div>
   </div>
 
   <div class="side">
+    <div class="card"><h2>Utility (native menu)</h2><div class="utility">LIBRARY TAP
+      <span class="seg" id="modeSeg"><button data-m="copy" class="on">COPY</button><button data-m="move">MOVE</button></span></div>
+      <p>MOVE: adding a track also takes it out of the other playlists on the LIBRARY tab.</p></div>
     <div class="card"><h2>How to drive it</h2><ul>
       <li>Tap a playlist, then a track. <kbd>↑</kbd><kbd>↓</kbd> act as the rotary, <kbd>Enter</kbd> as push, <kbd>Esc</kbd> as BACK, <kbd>O</kbd> opens Track options, <kbd>L</kbd>/<kbd>R</kbd> load the track on deck 1/2.</li>
-      <li>Classify sends the selected deck's track to a quick destination. Move removes it from the playlist it was loaded from.</li>
-      <li>Green outline: the deck's track is already in that playlist.</li></ul></div>
+      <li>LIBRARY tab (v1, built): each deck has its own row. Tap a playlist to add the deck's track; a blue (lit) button means the track is already there, and tapping it removes the track. UNDO reverts the last tap.</li>
+      <li>EDIT in the browser bar is the planned v2 for working on selected tracks.</li></ul></div>
     <div class="card"><h2>What this is</h2><p>A model of the proposed console interaction, running on example data (the project's acceptance library: INBOX 100, WARM UP 30, PEAK TIME 30, MAYBE 10). Nothing here talks to an XDJ-RX3 or a USB stick. The real operations are implemented and tested in the <code>rx3lm</code> Python engine.</p></div>
     <div class="card"><h2>Operation journal</h2><pre id="log"></pre></div>
   </div>
@@ -129,7 +137,10 @@ const nodes=[ // id,parent,name,folder,tracks
  {id:9,p:1,name:"KEEP",t:[]},{id:10,p:1,name:"PASS",t:[]},
  {id:2,p:0,name:"ARCHIVE",f:true},{id:3,p:2,name:"2025 · Ålesund",f:true},{id:4,p:3,name:"Closing ☾",t:[]}];
 const S={cur:5,sel:0,multi:false,picked:new Set(),open:new Set([1,2,3]),deck:0,mode:"copy",
-  decks:[{track:12,src:5},{track:104,src:6}],fav:[9,8,6,7,10,4],recent:[],hist:[],overlay:null,nextId:11};
+  decks:[{track:12,src:5},{track:104,src:6}],fav:[9,8,6,7,10,4],quick:[5,6,7],recent:[],hist:[],overlay:null,nextId:11};
+// Pad captions: capitals from the native atlas repertoire, shortened to the pad width (9 with 3 playlists).
+const caption=name=>{let c=name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9 #%()*+\-./:<>]/g,"").replace(/\s+/g," ").trim()||"PLAYLIST";
+  if(c.length>9&&c.replace(/ /g,"").length<=9)c=c.replace(/ /g,"");return c.slice(0,9).trim()};
 const N=id=>nodes.find(n=>n.id===id);
 const path=id=>{const o=[];let n=N(id);while(n){o.unshift(n.name);n=N(n.p)}return o.join(" / ")};
 const kids=p=>nodes.filter(n=>n.p===p);
@@ -175,9 +186,11 @@ function render(){
     ${S.multi?`<span class="chk ${S.picked.has(id)?"x":""}"></span>`:""}<span class="c" style="min-width:2.6em;text-align:right">${i+1}</span>
     <span class="n">${esc(t.title)} — ${esc(t.artist)}</span><span class="c">${t.bpm} ${t.key}</span></div>`}).join("")||`<div class="r dis">Empty playlist</div>`;
   $("multi").textContent=S.multi?`Done (${S.picked.size})`:"Select";
-  const dt=S.decks[S.deck].track;
-  $("dest").innerHTML=S.fav.slice(0,7).map(id=>{const n=N(id);return n?`<button data-dest="${id}" class="${n.t.includes(dt)?"has":""}">${esc(n.name)}</button>`:""}).join("")+`<button data-dest="more">+ …</button>`;
-  document.querySelectorAll("#deckSeg button").forEach(b=>b.classList.toggle("on",+b.dataset.d===S.deck));
+  $("libtabs").innerHTML=[0,1].map(d=>{const dt=S.decks[d].track;
+    return `<div class="half"><div class="tabs2" aria-label="Deck ${d+1} tabs"><span>KEY</span><span class="on">LIBRARY</span></div>
+    <div class="padrow">${S.quick.map((id,q)=>{const n=N(id);if(!n)return"";const lit=n.t.includes(dt);
+      return `<button data-lib="${d}:${id}" class="${lit?"lit":""}" aria-pressed="${lit}">${esc(caption(n.name))}</button>`}).join("")}
+      <button data-libundo="${d}">UNDO</button></div></div>`}).join("");
   document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.m===S.mode));
   renderOverlay();
 }
@@ -219,19 +232,25 @@ function option(k){const ids=selTracks();if(!ids.length)return;const src=S.cur;
   if(k==="contains"&&ids.length===1){S.overlay={kind:"contains",track:ids[0]};render()}
   if(k==="create"){S.overlay={kind:"name",title:"Create playlist",sub:"in SETS",done:v=>{const id=opCreate(v,1);if(id){S.fav.push(id);toast(`Created ${v.trim()}`)}close()}};render()}
   if(k==="undo"&&S.hist.length){doUndo();close()}}
-function classify(pid){const d=S.decks[S.deck];
-  if(S.mode==="move"&&d.src&&N(d.src)&&d.src!==pid){opMove(d.src,pid,[d.track]);d.src=pid}
-  else{if(S.mode==="move")log("MOVE without a unique source playlist: copied instead");opAdd(pid,[d.track])}render()}
+// LIBRARY tab tap (mirrors lm_tap): lit -> remove; unlit -> add, and with MOVE remove from the other quick playlists.
+function libTap(deck,pid){const t=S.decks[deck].track,n=N(pid);
+  if(n.t.includes(t)){opRemove(pid,[t]);return render()}
+  const others=S.mode==="move"?S.quick.filter(q=>q!==pid&&N(q)?.t.includes(t)):[];
+  const r=add(pid,[t]);const before=others.map(q=>[q,remove(q,[t])]);remember(pid);
+  record(`${S.mode==="move"?"MOVE":"ADD"} ${tracks[t].title} → ${n.name}${others.length?` (out of ${others.map(q=>N(q).name).join(", ")})`:""}`,
+    ()=>{remove(pid,r.added);before.forEach(([q,b])=>N(q).t=b)});
+  toast(`ADDED TO ${caption(n.name)}`);render()}
 
-document.addEventListener("click",e=>{const t=e.target.closest("[data-n],[data-i],[data-d],[data-m],[data-dest],[data-o],[data-pick],[data-tab],[data-goto],[data-new],[data-x],[data-bg]");if(!t)return;
+document.addEventListener("click",e=>{const t=e.target.closest("[data-n],[data-i],[data-d],[data-m],[data-lib],[data-libundo],[data-o],[data-pick],[data-tab],[data-goto],[data-new],[data-x],[data-bg]");if(!t)return;
   const ds=t.dataset;
   if("bg" in ds&&e.target!==t)return;
   if("x" in ds||"bg" in ds)return close();
   if(ds.n){const n=N(+ds.n);if(n.f)S.open.has(n.id)?S.open.delete(n.id):S.open.add(n.id);else{S.cur=n.id;S.sel=0;S.picked.clear()}return render()}
   if(ds.i){const i=+ds.i;S.sel=i;if(S.multi){const id=N(S.cur).t[i];S.picked.has(id)?S.picked.delete(id):S.picked.add(id)}return render()}
-  if(ds.d!==undefined&&t.closest("#deckSeg,.decks")){S.deck=+ds.d;return render()}
+  if(ds.d!==undefined&&t.closest(".decks")){S.deck=+ds.d;return render()}
   if(ds.m){S.mode=ds.m;return render()}
-  if(ds.dest){if(ds.dest==="more")return openPicker(S.mode==="move"&&S.decks[S.deck].src?"move":"add",[S.decks[S.deck].track],S.decks[S.deck].src);return classify(+ds.dest)}
+  if(ds.lib){const [d,p]=ds.lib.split(":").map(Number);return libTap(d,p)}
+  if(ds.libundo!==undefined)return doUndo();
   if(ds.o){if(!t.classList.contains("dis"))option(ds.o);return}
   if(ds.pick){return choose(+ds.pick)}
   if(ds.tab){S.overlay.tab=ds.tab;return render()}
@@ -240,7 +259,6 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-n],[data-i
 });
 $("opts").onclick=()=>{if(selTracks().length){S.overlay={kind:"options",i:0};render()}};
 $("multi").onclick=()=>{if(S.multi&&S.picked.size){S.overlay={kind:"options",i:0};return render()}S.multi=!S.multi;S.picked.clear();render()};
-$("undo").onclick=doUndo;
 // long press on a track row = Track options
 let lp;document.addEventListener("pointerdown",e=>{const r=e.target.closest("#tracks [data-i]");if(!r)return;lp=setTimeout(()=>{S.sel=+r.dataset.i;S.overlay={kind:"options",i:0};render()},550)});
 ["pointerup","pointerleave","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>clearTimeout(lp)));
