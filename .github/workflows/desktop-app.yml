@@ -1,0 +1,126 @@
+# Builds the RX3 Library Manager desktop app for Windows, macOS and Linux.
+# Every push: downloadable artifacts on the run page. A tag v*: a GitHub Release.
+name: Desktop app
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: ARM core + tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld file
+          python -m pip install pytest pillow pycdlib cryptography
+      - name: Build the toolkit core with the Library Manager module
+        run: RX3LM_SKIP_TOOLKIT_TESTS=1 sh tools/build_toolkit.sh
+      - name: Tests
+        run: python -m pytest -q
+      - name: Keep the prepared toolkit for the app builds
+        run: tar --exclude=.git -czf toolkit.tgz -C build toolkit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: toolkit
+          path: toolkit.tgz
+          if-no-files-found: error
+
+  app:
+    name: App (${{ matrix.name }})
+    needs: core
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            runner: windows-2022
+            asset: RX3-Library-Manager-Windows.zip
+          - name: macOS Apple Silicon
+            runner: macos-14
+            asset: RX3-Library-Manager-macOS-Apple-Silicon.dmg
+          - name: macOS Intel
+            runner: macos-15-intel
+            asset: RX3-Library-Manager-macOS-Intel.dmg
+          - name: Linux
+            runner: ubuntu-22.04
+            asset: RX3-Library-Manager-Linux-x64.tar.gz
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: toolkit
+      - name: Unpack toolkit
+        shell: bash
+        run: mkdir -p build && tar -xzf toolkit.tgz -C build
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller pycdlib cryptography certifi pillow
+          if [ "$RUNNER_OS" != "Linux" ]; then python -m pip install pywebview; fi
+          python -m pip install -e .
+      - name: Build
+        shell: bash
+        run: |
+          python tools/make_icon.py
+          pyinstaller --noconfirm packaging/rx3lm.spec
+      - name: Self-test and package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\RX3 Library Manager.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "self-test failed" }
+          Compress-Archive -Path "dist\RX3 Library Manager.exe" -DestinationPath "${{ matrix.asset }}"
+      - name: Self-test and package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          "dist/RX3 Library Manager.app/Contents/MacOS/RX3 Library Manager" --self-test
+          hdiutil create -volname "RX3 Library Manager" -srcfolder "dist/RX3 Library Manager.app" \
+            -ov -format UDZO "${{ matrix.asset }}"
+      - name: Self-test and package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          dist/RX3-Library-Manager --self-test
+          tar -czf "${{ matrix.asset }}" -C dist RX3-Library-Manager
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: app
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          pattern: RX3-Library-Manager-*
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: assets/*
+          prerelease: true
+          body: |
+            RX3 Library Manager — **sperimentale, non ancora provato su una XDJ-RX3 reale.**
+            Scarica il file per il tuo computer. Guida: https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/GUIDA.md

@@ -62,6 +62,7 @@ class XmlDesktop:
                 walk(top, ROOT)
         self.pending_xml: bytes | None = None
         self.manual_steps: list[str] = []
+        self.manual_items: list[dict] = []   # same steps, structured (for translated UIs)
 
     def tracks(self) -> dict[str, DesktopTrack]:
         return dict(self._tracks)
@@ -77,6 +78,10 @@ class XmlDesktop:
             cur = self._nodes.get(cur.parent_id)
         return "/".join(reversed(out))
 
+    def _step(self, kind: str, label: str, text: str, name: str | None = None) -> None:
+        self.manual_steps.append(text)
+        self.manual_items.append({"kind": kind, "label": label, "name": name})
+
     def apply(self, actions: list[Action]) -> dict[str, str]:
         """Does not modify rekordbox: renders the import XML + manual steps."""
         playlists, created = [], {}
@@ -86,15 +91,16 @@ class XmlDesktop:
                 created[a.target] = f"xml:{a.name}"
             elif a.kind == "set_tracks":
                 playlists.append(([self._label(a.target) or (a.name or a.target)], list(a.tracks)))
-                self.manual_steps.append(
-                    f"replace the content of '{self._label(a.target)}' with the imported copy")
+                self._step("replace", self._label(a.target),
+                           f"replace the content of '{self._label(a.target)}' with the imported copy")
             elif a.kind == "delete":
-                self.manual_steps.append(f"delete playlist '{self._label(a.target)}'")
+                self._step("delete", self._label(a.target), f"delete playlist '{self._label(a.target)}'")
             elif a.kind == "rename":
-                self.manual_steps.append(f"rename '{self._label(a.target)}' to '{a.name}'")
+                self._step("rename", self._label(a.target), f"rename '{self._label(a.target)}' to '{a.name}'",
+                           name=a.name)
             elif a.kind == "move":
-                self.manual_steps.append(f"move '{self._label(a.target)}' to another folder")
+                self._step("move", self._label(a.target), f"move '{self._label(a.target)}' to another folder")
             elif a.kind == "create" and a.is_folder:
-                self.manual_steps.append(f"create folder '{a.name}'")
+                self._step("folder", a.name, f"create folder '{a.name}'")
         self.pending_xml = build_xml(playlists, self._tracks)
         return created

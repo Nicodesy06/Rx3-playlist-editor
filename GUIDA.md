@@ -7,7 +7,8 @@ Questa guida porta dalla chiavetta rekordbox alla scheda **LIBRARY** sulla XDJ-R
 
 **Indice**
 
-1. [Cosa ti serve](#1-cosa-ti-serve)
+0. [Il modo più semplice: l'app](#0-il-modo-più-semplice-lapp)
+1. [Cosa ti serve (da terminale)](#1-cosa-ti-serve-da-terminale)
 2. [Installare il programma sul computer](#2-installare-il-programma-sul-computer)
 3. [Preparare la chiavetta](#3-preparare-la-chiavetta)
 4. [Mettere il mod sulla chiavetta](#4-mettere-il-mod-sulla-chiavetta)
@@ -21,7 +22,41 @@ Questa guida porta dalla chiavetta rekordbox alla scheda **LIBRARY** sulla XDJ-R
 
 ---
 
-## 1. Cosa ti serve
+## 0. Il modo più semplice: l'app
+
+Un'app con due schede, **Console** e **rekordbox**, che fa tutto quello che descrive questa guida senza usare il terminale e senza installare compilatori.
+
+![L'app: scheda Console](docs/mockups/app-console.png)
+
+### Scaricarla
+
+Dalla pagina **[Releases](https://github.com/Nicodesy06/Rx3-playlist-editor/releases)** scarica il file per il tuo computer:
+
+| Computer | File | Primo avvio |
+|---|---|---|
+| Windows 10/11 | `RX3-Library-Manager-Windows.zip` | estrai lo zip e apri `RX3 Library Manager.exe`. Se Windows SmartScreen avvisa: **Ulteriori informazioni → Esegui comunque** (l'app non è firmata) |
+| Mac con Apple Silicon (M1/M2/M3/M4) | `RX3-Library-Manager-macOS-Apple-Silicon.dmg` | apri il `.dmg`, trascina l'app in **Applicazioni**. Al primo avvio: tasto destro sull'app → **Apri** → **Apri**. Se macOS dice che è danneggiata: nel Terminale `xattr -rc "/Applications/RX3 Library Manager.app"` |
+| Mac con Intel | `RX3-Library-Manager-macOS-Intel.dmg` | come sopra |
+| Linux x64 | `RX3-Library-Manager-Linux-x64.tar.gz` | estrai e avvia `RX3-Library-Manager` (se serve: `chmod +x RX3-Library-Manager`). Si apre nel browser se manca la finestra nativa |
+
+### Usarla
+
+1. **Collega la chiavetta** esportata da rekordbox. L'app la trova da sola; altrimenti **Scegli cartella…**.
+2. Scheda **1 · Console**:
+   - scegli da 2 a 5 playlist, nell'ordine in cui le vuoi sui pulsanti. L'anteprima mostra come appariranno sulla console;
+   - scegli la **versione firmware** della tua RX3 (1.19 o 1.20);
+   - se vuoi, aggiungi **KEY** (Key Shift);
+   - premi **Installa sulla chiavetta**. La prima volta l'app chiede il permesso di scaricare la chiave della console dal pacchetto pubblicato da Pioneer DJ (punto 4 di questa guida).
+3. Porta la chiavetta alla console e usa la scheda **LIBRARY** (punto 5).
+4. A casa, scheda **2 · rekordbox**:
+   - in rekordbox fai **File → Export Collection in xml format**; l'app trova il file sulla Scrivania, in Documenti o in Download;
+   - premi **Controlla**: vedi cosa cambierà. Se una playlist è cambiata sia sulla console sia in rekordbox, scegli tu quale versione tenere;
+   - premi **Applica** e segui i passi mostrati per importare in rekordbox.
+5. Per tornare alla console originale: **Rimuovi il mod** nella scheda Console.
+
+Il resto della guida descrive gli stessi passaggi da terminale, per chi preferisce o per usi avanzati.
+
+## 1. Cosa ti serve (da terminale)
 
 | | |
 |---|---|

@@ -65,6 +65,11 @@ class SyncPlan:
     unmatched_tracks: list[str] = field(default_factory=list)
     ambiguous_tracks: list[str] = field(default_factory=list)
     mapping: dict[int, str] = field(default_factory=dict)  # usb node id -> desktop id
+    conflict_items: list[tuple[int, str]] = field(default_factory=list)  # (usb id, message)
+
+    def conflict(self, usb_id: int, message: str) -> None:
+        self.conflicts.append(message)
+        self.conflict_items.append((usb_id, message))
 
     @property
     def clean(self) -> bool:
@@ -164,7 +169,7 @@ def plan_sync(base: Snapshot, current: Snapshot, desktop: DesktopLibrary,
         if len(cands) == 1:
             mapping[nid] = cands[0]
         elif len(cands) > 1:
-            plan.conflicts.append(f"'{'/'.join(base.path(nid))}' exists {len(cands)} times on the desktop")
+            plan.conflict(nid, f"'{'/'.join(base.path(nid))}' exists {len(cands)} times on the desktop")
     plan.mapping = mapping
 
     def parent_target(usb_parent: int) -> str | None:
@@ -197,7 +202,7 @@ def plan_sync(base: Snapshot, current: Snapshot, desktop: DesktopLibrary,
                         (n.name == into or "/".join(desktop_path(dnodes, k)) == into)]
                 into = hits[0] if len(hits) == 1 else into
             if into not in dnodes or dnodes[into].is_folder:
-                plan.conflicts.append(f"'{label}': routing target {into} is not a desktop playlist")
+                plan.conflict(c.usb_id, f"'{label}': routing target {into} is not a desktop playlist")
                 continue
             merged = merge_tracks([], c.new_tracks, to_keys(dnodes[into].tracks))
             plan.actions.append(Action("set_tracks", into, name="/".join(desktop_path(dnodes, into)),
@@ -207,11 +212,11 @@ def plan_sync(base: Snapshot, current: Snapshot, desktop: DesktopLibrary,
             continue
         parent = parent_target(current.nodes[c.usb_id].parent_id)
         if parent is None:
-            plan.conflicts.append(f"cannot place new '{label}': its folder is missing on the desktop")
+            plan.conflict(c.usb_id, f"cannot place new '{label}': its folder is missing on the desktop")
             continue
         existing = by_path.get((c.new_path, c.is_folder), [])
         if existing and not c.is_folder and resolutions.get(c.usb_id) != "console":
-            plan.conflicts.append(f"new console playlist '{label}' already exists on the desktop "
+            plan.conflict(c.usb_id, f"new console playlist '{label}' already exists on the desktop "
                                   f"(choose 'console' to merge into it, or 'skip')")
             continue
         if existing and c.is_folder:
@@ -241,7 +246,7 @@ def plan_sync(base: Snapshot, current: Snapshot, desktop: DesktopLibrary,
                                            tracks=None if c.is_folder else to_desktop(c.new_tracks),
                                            note="recreated (was deleted on desktop)"))
             else:
-                plan.conflicts.append(f"'{label}' was edited on the console but no longer exists "
+                plan.conflict(c.usb_id, f"'{label}' was edited on the console but no longer exists "
                                       f"on the desktop (choose 'console' to recreate, or 'skip')")
             continue
         dnode = dnodes[did]
@@ -249,7 +254,7 @@ def plan_sync(base: Snapshot, current: Snapshot, desktop: DesktopLibrary,
             if dnode.name == c.base_path[-1] or res == "console":
                 plan.actions.append(Action("rename", did, name=c.new_path[-1]))
             elif res != "desktop":
-                plan.conflicts.append(f"'{label}' renamed to '{c.new_path[-1]}' on the console and "
+                plan.conflict(c.usb_id, f"'{label}' renamed to '{c.new_path[-1]}' on the console and "
                                       f"to '{dnode.name}' on the desktop")
         if c.moved:
             new_parent = parent_target(current.nodes[c.usb_id].parent_id)
@@ -258,13 +263,14 @@ def plan_sync(base: Snapshot, current: Snapshot, desktop: DesktopLibrary,
                 if dnode.parent_id == base_parent or res == "console":
                     plan.actions.append(Action("move", did, parent=new_parent))
                 elif res != "desktop":
-                    plan.conflicts.append(f"'{label}' moved to different folders on each side")
+                    plan.conflict(c.usb_id, f"'{label}' moved to different folders on each side")
         if c.membership_changed and not c.is_folder:
             theirs = to_keys(dnode.tracks)
             pref = {"console": "ours", "desktop": "theirs"}.get(res or "")
             m = merge_tracks(c.base_tracks, c.new_tracks, theirs, order_preference=pref)
             if m.conflicts:
-                plan.conflicts.extend(f"'{label}': {x}" for x in m.conflicts)
+                for x in m.conflicts:
+                    plan.conflict(c.usb_id, f"'{label}': {x}")
                 continue
             final = from_keys(m.tracks)
             if final != dnode.tracks:
@@ -282,7 +288,7 @@ def plan_sync(base: Snapshot, current: Snapshot, desktop: DesktopLibrary,
         if c.is_folder:
             kids = {n.id for n in dnodes.values() if n.parent_id == did}
             if kids - deleted:
-                plan.conflicts.append(f"folder '{label}' was deleted on the console but still "
+                plan.conflict(c.usb_id, f"folder '{label}' was deleted on the console but still "
                                       f"holds desktop content; delete it manually if wanted")
                 continue
             plan.actions.append(Action("delete", did, name=label))
@@ -292,7 +298,7 @@ def plan_sync(base: Snapshot, current: Snapshot, desktop: DesktopLibrary,
             plan.actions.append(Action("delete", did, name=label))
             deleted.add(did)
         elif res != "desktop":
-            plan.conflicts.append(f"'{label}' was deleted on the console but changed on the desktop")
+            plan.conflict(c.usb_id, f"'{label}' was deleted on the console but changed on the desktop")
     return plan
 
 

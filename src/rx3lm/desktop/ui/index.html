@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RX3 Library Manager</title>
+<style>
+/* Layout: header (drive) · summary strip · two tabs (Console / rekordbox) · modals.
+   Palette: the XDJ-RX3's own — black ground, grey text, pad blue for "on". */
+:root{
+  --bg:#0b0b0c; --panel:#141416; --panel2:#1b1b1e; --line:#2a2a2e; --text:#ececee; --dim:#9a9aa0; --faint:#6b6b72;
+  --blue:#007de6; --blue-ink:#fff; --tab:#807c7b; --ok:#3fb36b; --warn:#e8b13b; --bad:#e5534b;
+  --ui:"Helvetica Neue",Helvetica,"Segoe UI",Roboto,Arial,sans-serif;
+  --num:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--ui);display:flex;flex-direction:column}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:#4a4a50}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+button.primary{background:var(--blue);border-color:var(--blue);color:var(--blue-ink);font-weight:600;padding:11px 20px}
+button.link{background:none;border:0;color:var(--dim);padding:6px 2px;text-decoration:underline;text-underline-offset:3px}
+button.link:hover{color:var(--text)}
+select,input[type=text]{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand .tab{display:inline-grid;grid-template-columns:auto auto;border:2px solid var(--tab);height:28px;font-size:12px;font-weight:500;letter-spacing:.02em}
+.brand .tab span{display:grid;place-items:center;padding:0 8px;color:var(--dim)}
+.brand .tab span.on{background:var(--tab);color:#000}
+.brand h1{font-size:16px;font-weight:600;margin:0}
+.drivepick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}
+.drivepick select{width:min(340px,38vw);text-overflow:ellipsis}
+main{flex:1;overflow:auto;padding:18px 22px 28px;display:grid;gap:16px;align-content:start;grid-auto-rows:max-content;grid-template-columns:minmax(0,1fr)}
+.summary{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;color:var(--dim)}
+.summary b{color:var(--text);font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);font-size:12.5px;color:var(--dim)}
+.chip.ok{border-color:#2f6b47;color:#8fd9ab}.chip.warn{border-color:#6b5320;color:var(--warn)}.chip.blue{border-color:#1f4f7d;color:#8cc4f5}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;justify-self:start}
+.tabs button{border:0;border-radius:0;background:transparent;padding:9px 18px;color:var(--dim)}
+.tabs button.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 -2px 0 var(--blue)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;min-width:0}
+.card>*,.files,.file{min-width:0}
+code{overflow-wrap:anywhere}
+.card h2{margin:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card p{margin:0;color:var(--dim)}
+.hint{font-size:12.5px;color:var(--faint)}
+.list{border:1px solid var(--line);border-radius:8px;max-height:330px;overflow:auto}
+.row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--panel2);cursor:pointer;user-select:none}
+.row:last-child{border-bottom:0}
+.row:hover{background:var(--panel2)}
+.row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .folder{color:var(--faint)}
+.row .c{font:12px var(--num);color:var(--faint)}
+.order{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:600 12px var(--num);color:var(--faint);flex:none}
+.row.sel .order{background:var(--blue);border-color:var(--blue);color:#fff}
+.row.disabled{opacity:.4;cursor:default}
+.deck{background:#000;border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px}
+.deck .tabstrip{display:inline-grid;grid-template-columns:1fr 1fr;width:180px;height:38px;border:2px solid var(--tab);font-size:15px}
+.deck .tabstrip span{display:grid;place-items:center;color:var(--dim)}
+.deck .tabstrip span.on{background:var(--tab);color:#000}
+.deck .tabstrip.single{grid-template-columns:1fr}
+.pads{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.pads div{height:38px;display:grid;place-items:center;font-size:15px;color:#a0a4a0;white-space:nowrap;overflow:hidden}
+.pads div.lit{background:var(--blue);color:#fff}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;justify-self:start}
+.seg button{border:0;border-radius:0;background:transparent;padding:7px 16px;color:var(--dim)}
+.seg button.on{background:var(--text);color:#000;font-weight:600}
+.field{display:grid;gap:6px}
+.field label{font-size:12.5px;color:var(--dim)}
+.check{display:flex;gap:10px;align-items:flex-start;color:var(--text);cursor:pointer}
+.check input{margin-top:3px;accent-color:var(--blue)}
+.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.steps{margin:0;padding-left:20px;display:grid;gap:6px;color:var(--dim)}
+.steps b{color:var(--text);font-weight:600}
+.files{display:grid;gap:6px}
+.file{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.file.sel{border-color:var(--blue);background:#0d1d2c}
+.file .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file .c{font-size:12px;color:var(--faint)}
+.result{display:grid;gap:6px}
+.res{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--panel2)}
+.res:last-child{border-bottom:0}
+.res .k{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);width:86px;flex:none}
+.res .n{flex:1;min-width:0}
+.conflict{border:1px solid #6b5320;border-radius:8px;padding:10px 12px;display:grid;gap:8px}
+.empty{display:grid;place-items:center;text-align:center;gap:10px;padding:60px 20px;color:var(--dim)}
+.empty .big{font-size:18px;color:var(--text)}
+.pending{display:grid;gap:4px;font-size:13px;color:var(--dim);max-height:150px;overflow:auto}
+.ov{position:fixed;inset:0;background:rgb(0 0 0 / .62);display:grid;place-items:center;padding:20px;z-index:10}
+.modal{background:var(--panel);border:1px solid #3a3a40;border-radius:12px;width:min(520px,100%);padding:22px;display:grid;gap:14px}
+.modal h3{margin:0;font-size:17px}
+.modal p{margin:0;color:var(--dim)}
+.bar{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue);width:0;transition:width .25s}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#2a1414;border:1px solid var(--bad);color:#ffd9d6;padding:10px 16px;border-radius:8px;max-width:min(640px,90vw);z-index:20}
+footer{display:flex;gap:14px;align-items:center;padding:10px 22px;border-top:1px solid var(--line);color:var(--faint);font-size:12px;flex-wrap:wrap}
+footer .warnline{color:var(--warn)}
+code{font:12.5px var(--num);color:var(--text)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="tab" aria-hidden="true"><span>KEY</span><span class="on">LIBRARY</span></div>
+    <h1>RX3 Library Manager</h1>
+  </div>
+  <div class="drivepick">
+    <label for="drive" class="hint">Chiavetta</label>
+    <select id="drive"><option>Cerco chiavette…</option></select>
+    <button id="refresh" title="Cerca di nuovo">Aggiorna</button>
+    <button id="browse">Scegli cartella…</button>
+  </div>
+</header>
+
+<main id="main">
+  <div class="empty" id="nodrive" hidden>
+    <div class="big">Collega la chiavetta esportata da rekordbox</div>
+    <p>Deve contenere la cartella <code>PIONEER</code>. Poi premi <b>Aggiorna</b>, oppure scegli la cartella a mano.</p>
+  </div>
+
+  <section id="drivearea" hidden>
+    <div class="summary" id="summary"></div>
+  </section>
+
+  <div class="tabs" id="tabs" hidden role="tablist">
+    <button class="on" data-tab="console" role="tab">1 · Console</button>
+    <button data-tab="sync" role="tab">2 · rekordbox</button>
+  </div>
+
+  <!-- Console: install the LIBRARY tab -->
+  <section class="grid" id="tab-console" hidden>
+    <div class="card">
+      <h2>Playlist della scheda LIBRARY</h2>
+      <p>Scegline da 2 a 5, nell'ordine in cui le vuoi sui pulsanti.</p>
+      <input type="text" id="filter" placeholder="Cerca una playlist" aria-label="Cerca una playlist">
+      <div class="list" id="plist"></div>
+      <div class="hint">Nomi brevi si leggono meglio: ~9 lettere con 3 playlist, 7 con 4, 6 con 5.</div>
+    </div>
+    <div class="card">
+      <h2>Anteprima sulla console</h2>
+      <div class="deck" aria-label="Anteprima della scheda LIBRARY">
+        <div class="tabstrip"><span id="pv-key">KEY</span><span class="on">LIBRARY</span></div>
+        <div class="pads" id="pads"></div>
+      </div>
+      <div class="field">
+        <label>Versione firmware della tua XDJ-RX3</label>
+        <div class="seg" id="fw"><button data-fw="1.19">1.19</button><button data-fw="1.20">1.20</button></div>
+        <div class="hint">Sulla console: tieni premuto MENU (UTILITY) e scorri fino a VERSION No.</div>
+      </div>
+      <label class="check"><input type="checkbox" id="keyshift"> <span>Aggiungi anche <b>KEY</b> (Key Shift)<br><span class="hint">Cambia la tonalità di ogni deck, ±12 semitoni.</span></span></label>
+      <div class="actions">
+        <button class="primary" id="install">Installa sulla chiavetta</button>
+        <button class="link" id="remove" hidden>Rimuovi il mod</button>
+      </div>
+      <div class="hint">Niente viene scritto nella console: spegni, togli la chiavetta, riaccendi ed è come prima.</div>
+    </div>
+  </section>
+
+  <!-- rekordbox: sync -->
+  <section class="grid" id="tab-sync" hidden>
+    <div class="card">
+      <h2>Scelte fatte sulla console</h2>
+      <div id="pendingbox"></div>
+      <h2 style="margin-top:6px">Collezione rekordbox</h2>
+      <ol class="steps">
+        <li>In rekordbox: <b>File → Export Collection in xml format</b>.</li>
+        <li>Seleziona qui il file salvato.</li>
+      </ol>
+      <div class="files" id="xmlfiles"></div>
+      <div class="actions"><button id="pickxml">Scegli file XML…</button></div>
+    </div>
+    <div class="card">
+      <h2>Sincronizza</h2>
+      <p id="syncintro">Controlla cosa cambierà nella tua libreria rekordbox. Niente viene modificato finché non premi Applica.</p>
+      <div class="actions"><button class="primary" id="plan" disabled>Controlla</button></div>
+      <div id="planbox"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="warnline">Sperimentale: non ancora provato su una XDJ-RX3 reale. Provalo a casa.</span>
+  <span id="ver"></span>
+  <span>Guida: github.com/Nicodesy06/Rx3-playlist-editor</span>
+</footer>
+
+<div id="overlay"></div>
+<div id="toast" hidden class="toast" role="alert"></div>
+
+<script>
+(() => {
+const TOKEN = new URLSearchParams(location.search).get("t");
+const S = {drive: null, info: null, sel: [], fw: null, xml: null, plan: null, res: {}, native: false};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function api(route, body = {}) {
+  const r = await fetch("/api/" + route, {method: "POST", headers: {"X-Token": TOKEN, "Content-Type": "application/json"},
+                                          body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({error: "Risposta non valida"}));
+  if (!r.ok) throw new Error(data.error || "Errore");
+  return data;
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 6000); }
+setInterval(() => api("ping").catch(() => {}), 10000); api("ping").catch(() => {});
+
+// Same caption rule as the console module (rx3_library_manager_module.c).
+const ROOM = [11, 11, 11, 9, 7, 6, 5];
+function caption(name, count) {
+  let c = name.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase()
+              .replace(/[^A-Z0-9 #%()*+\-./:<>]/g, "").replace(/\s+/g, " ").trim() || "PLAYLIST";
+  const room = ROOM[Math.min(count, 6)];
+  if (c.length > room && c.replace(/ /g, "").length <= room) c = c.replace(/ /g, "");
+  return c.slice(0, room).trim();
+}
+
+// -- drives -----------------------------------------------------------------
+async function loadDrives(keep) {
+  const sel = $("drive");
+  const {drives} = await api("drives");
+  if (S.drive && !drives.some(d => d.path === S.drive) && keep) drives.push({path: S.drive, name: S.drive});
+  sel.innerHTML = drives.length ? drives.map(d => `<option value="${esc(d.path)}" title="${esc(d.path)}">${esc(d.name)}</option>`).join("")
+                                : `<option value="">Nessuna chiavetta rekordbox trovata</option>`;
+  const pick = keep && S.drive ? S.drive : (drives[0] && drives[0].path);
+  if (pick) { sel.value = pick; await openDrive(pick); } else showDrive(null);
+}
+async function openDrive(path) {
+  try { S.drive = path; S.info = await api("drive", {path}); }
+  catch (e) { S.info = null; toast(e.message); }
+  S.sel = (S.info?.quick || []).filter(p => S.info.playlists.some(x => x.path === p));
+  if (!S.sel.length && S.info) S.sel = S.info.playlists.slice(0, 3).map(p => p.path);
+  if (S.info?.mod?.firmware) S.fw = S.info.mod.firmware;
+  S.plan = null; S.res = {};
+  showDrive(S.info);
+}
+function showDrive(info) {
+  $("nodrive").hidden = !!info; $("drivearea").hidden = !info; $("tabs").hidden = !info;
+  if (!info) { $("tab-console").hidden = $("tab-sync").hidden = true; return; }
+  const mod = info.mod.installed
+    ? `<span class="chip ok"><span class="dot"></span>Mod installato${info.mod.firmware ? " · firmware " + esc(info.mod.firmware) : ""}</span>`
+    : `<span class="chip"><span class="dot"></span>Mod non installato</span>`;
+  const pend = info.pending.length ? `<span class="chip warn"><span class="dot"></span>${info.pending.length} scelte dalla console da portare in rekordbox</span>` : "";
+  $("summary").innerHTML = `<span><b>${esc(info.name)}</b></span><span>${info.tracks} tracce · ${info.playlists.length} playlist</span>${mod}${pend}` +
+    (info.readonly ? `<span class="chip warn">Sola lettura: ${esc(info.readonly)}</span>` : "");
+  $("remove").hidden = !info.mod.installed;
+  $("install").textContent = info.mod.installed ? "Aggiorna il mod sulla chiavetta" : "Installa sulla chiavetta";
+  renderTab(); renderList(); renderPreview(); renderFw(); renderPending();
+}
+
+// -- console tab ----------------------------------------------------------------
+function renderList() {
+  const q = $("filter").value.trim().toLowerCase();
+  const rows = S.info.playlists.filter(p => !q || p.path.toLowerCase().includes(q));
+  $("plist").innerHTML = rows.map(p => {
+    const i = S.sel.indexOf(p.path), on = i >= 0, full = !on && S.sel.length >= 5;
+    const parts = p.path.split("/"), folder = parts.slice(0, -1).join(" / ");
+    return `<div class="row ${on ? "sel" : ""} ${full ? "disabled" : ""}" data-p="${esc(p.path)}" role="checkbox" aria-checked="${on}" tabindex="0">
+      <span class="order">${on ? i + 1 : ""}</span>
+      <span class="n">${folder ? `<span class="folder">${esc(folder)} / </span>` : ""}${esc(parts.at(-1))}</span>
+      <span class="c">${p.count}</span></div>`;
+  }).join("") || `<div class="row"><span class="n hint">Nessuna playlist</span></div>`;
+}
+function renderPreview() {
+  const names = S.sel.map(p => p.split("/").at(-1));
+  $("pads").innerHTML = names.map((n, i) => `<div class="${i === 0 ? "lit" : ""}">${esc(caption(n, names.length))}</div>`).join("") + `<div>UNDO</div>`;
+  $("pv-key").hidden = !$("keyshift").checked;
+  $("pv-key").parentElement.classList.toggle("single", !$("keyshift").checked);
+  $("install").disabled = !(S.sel.length >= 2 && S.sel.length <= 5 && S.fw) || !!S.info.readonly;
+}
+function renderFw() { document.querySelectorAll("#fw button").forEach(b => b.classList.toggle("on", b.dataset.fw === S.fw)); renderPreview(); }
+$("plist").addEventListener("click", e => {
+  const r = e.target.closest("[data-p]"); if (!r || r.classList.contains("disabled")) return;
+  const p = r.dataset.p, i = S.sel.indexOf(p);
+  if (i >= 0) S.sel.splice(i, 1); else if (S.sel.length < 5) S.sel.push(p);
+  renderList(); renderPreview();
+});
+$("plist").addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.target.click(); } });
+$("filter").addEventListener("input", renderList);
+$("fw").addEventListener("click", e => { if (e.target.dataset.fw) { S.fw = e.target.dataset.fw; renderFw(); } });
+$("keyshift").addEventListener("change", renderPreview);
+
+// -- modals ---------------------------------------------------------------------
+function modal(html) { $("overlay").innerHTML = `<div class="ov"><div class="modal" role="dialog">${html}</div></div>`; }
+function closeModal() { $("overlay").innerHTML = ""; }
+function progressModal(title) { modal(`<h3>${esc(title)}</h3><div class="bar"><i id="pbar"></i></div><p id="pmsg">Avvio…</p>`); }
+async function runJob(route, body, title) {
+  progressModal(title);
+  await api(route, body);
+  for (;;) {
+    await new Promise(r => setTimeout(r, 400));
+    const j = await api("job");
+    if ($("pbar")) $("pbar").style.width = Math.round(j.progress * 100) + "%";
+    if ($("pmsg")) $("pmsg").textContent = j.message || "";
+    if (j.state === "done") return j.result;
+    if (j.state === "error") { closeModal(); throw new Error(j.error); }
+  }
+}
+function keyConsent(k) {
+  return new Promise(resolve => {
+    modal(`<h3>Serve la chiave della console</h3>
+      <p>La XDJ-RX3 accetta solo un mod cifrato con la propria chiave. La chiave è nel pacchetto di sorgenti GPL pubblicato da Pioneer DJ.</p>
+      <p>L'app scarica il pacchetto (circa ${k.size_mb} MB) dal sito di Pioneer DJ, lo verifica, tiene <b>solo la chiave</b> su questo computer e cancella il resto. Non la condividere.</p>
+      <p class="hint">Fonte: ${esc(k.page)}<br>Cartella: ${esc(k.folder)}</p>
+      <label class="check"><input type="checkbox" id="agree"> <span>Ho letto i termini del pacchetto alla pagina indicata e voglio procedere.</span></label>
+      <div class="actions"><button class="primary" id="kgo" disabled>Scarica la chiave</button><button class="link" id="kno">Annulla</button></div>`);
+    $("agree").onchange = () => $("kgo").disabled = !$("agree").checked;
+    $("kgo").onclick = () => resolve(true);
+    $("kno").onclick = () => { closeModal(); resolve(false); };
+  });
+}
+
+$("install").onclick = async () => {
+  try {
+    const k = await api("key");
+    if (!k.present) {
+      if (!await keyConsent(k)) return;
+      await runJob("key/download", {}, "Download della chiave");
+    }
+    const res = await runJob("install", {path: S.drive, firmware: S.fw, playlists: S.sel, keyshift: $("keyshift").checked},
+                             "Installazione sulla chiavetta");
+    modal(`<h3>Pronto</h3>
+      <p>Il mod è sulla chiavetta, con le playlist <b>${res.playlists.map(p => esc(p.split("/").at(-1))).join(", ")}</b>.</p>
+      <ol class="steps">
+        <li><b>Espelli</b> la chiavetta dal computer.</li>
+        <li>Accendi la XDJ-RX3 <b>senza</b> chiavetta e aspetta l'interfaccia.</li>
+        <li>Inserisci la chiavetta: lo schermo si ferma qualche secondo, poi torna.</li>
+        <li>Tocca <b>LIBRARY</b> su un deck con una traccia caricata.</li>
+        <li>Nel menu UTILITY trovi <b>LIBRARY TAP</b> (COPY/MOVE).</li>
+      </ol>
+      <div class="actions"><button class="primary" id="ok">OK</button></div>`);
+    $("ok").onclick = () => { closeModal(); openDrive(S.drive); };
+  } catch (e) { closeModal(); toast(e.message); }
+};
+$("remove").onclick = () => {
+  modal(`<h3>Rimuovere il mod?</h3><p>La chiavetta torna una normale chiavetta rekordbox. Le scelte fatte sulla console non ancora sincronizzate restano salvate.</p>
+    <div class="actions"><button class="primary" id="rgo">Rimuovi</button><button class="link" id="rno">Annulla</button></div>`);
+  $("rno").onclick = closeModal;
+  $("rgo").onclick = async () => { try { await api("remove", {path: S.drive}); closeModal(); openDrive(S.drive); } catch (e) { closeModal(); toast(e.message); } };
+};
+
+// -- sync tab -------------------------------------------------------------------
+function renderPending() {
+  const p = S.info.pending;
+  $("pendingbox").innerHTML = p.length
+    ? `<div class="pending">${p.map(x => `<div>${x.type === "add" ? "＋" : "−"} ${esc(x.track)} <span class="hint">${x.type === "add" ? "→" : "da"} ${esc(x.playlist)}</span></div>`).join("")}</div>`
+    : `<p>Nessuna scelta in sospeso. Puoi comunque sincronizzare le modifiche fatte prima.</p>`;
+}
+async function loadXml() {
+  const {files} = await api("xml/find");
+  if (!S.xml && files[0]) S.xml = files[0].path;
+  const known = files.some(f => f.path === S.xml);
+  const list = known || !S.xml ? files : [{path: S.xml, name: S.xml.split(/[\\/]/).at(-1), folder: "", age: "scelto"} , ...files];
+  $("xmlfiles").innerHTML = list.length ? list.map(f => `<div class="file ${f.path === S.xml ? "sel" : ""}" data-x="${esc(f.path)}">
+      <span class="n">${esc(f.name)} <span class="c">${esc(f.folder)}</span></span><span class="c">${esc(f.age)}</span></div>`).join("")
+    : `<p class="hint">Nessun file trovato su Scrivania, Documenti o Download.</p>`;
+  $("plan").disabled = !S.xml;
+}
+$("xmlfiles").addEventListener("click", e => { const f = e.target.closest("[data-x]"); if (f) { S.xml = f.dataset.x; S.plan = null; $("planbox").innerHTML = ""; loadXml(); } });
+async function choosePath(kind, ask) {
+  const r = await api("dialog", {kind});
+  if (r.path) return r.path;
+  if (r.native) return null;
+  return new Promise(resolve => {
+    modal(`<h3>${esc(ask)}</h3><input type="text" id="pathin" placeholder="/percorso/completo" style="width:100%">
+      <div class="actions"><button class="primary" id="pok">Usa</button><button class="link" id="pno">Annulla</button></div>`);
+    $("pok").onclick = () => { const v = $("pathin").value.trim(); closeModal(); resolve(v || null); };
+    $("pno").onclick = () => { closeModal(); resolve(null); };
+  });
+}
+$("pickxml").onclick = async () => { const p = await choosePath("xml", "Percorso del file XML di rekordbox"); if (p) { S.xml = p; loadXml(); } };
+$("browse").onclick = async () => { const p = await choosePath("folder", "Percorso della chiavetta (la cartella che contiene PIONEER)"); if (p) { S.drive = p; loadDrives(true); } };
+$("refresh").onclick = () => loadDrives(true);
+$("drive").onchange = e => e.target.value && openDrive(e.target.value);
+
+function note(n) {
+  return String(n || "").replace("from console", "dalla console").replace("merge into existing", "unita a quella esistente")
+    .replace(/routed from console/, "dalla console:").replace("recreated (was deleted on desktop)", "ricreata (era stata eliminata in rekordbox)");
+}
+function renderPlan() {
+  const p = S.plan; if (!p) { $("planbox").innerHTML = ""; return; }
+  const kind = {create: "Nuova", set_tracks: "Aggiornata", delete: "Eliminata", rename: "Rinominata", move: "Spostata"};
+  let h = "";
+  if (p.applied_console_edits) h += `<p>${p.applied_console_edits} scelte della console sono state scritte nella libreria della chiavetta.</p>`;
+  if (p.conflicts.length) {
+    h += `<p><b>Da decidere:</b> queste playlist sono cambiate sia sulla console sia in rekordbox.</p>` + p.conflicts.map(c => `
+      <div class="conflict"><div>${esc(c.message)}</div>
+      <select data-c="${c.id}"><option value="">Scegli…</option>
+        <option value="console" ${S.res[c.id] === "console" ? "selected" : ""}>Tieni la versione della console</option>
+        <option value="desktop" ${S.res[c.id] === "desktop" ? "selected" : ""}>Tieni la versione di rekordbox</option>
+        <option value="skip" ${S.res[c.id] === "skip" ? "selected" : ""}>Salta questa playlist</option></select></div>`).join("");
+  }
+  h += p.actions.length ? `<div class="result">${p.actions.map(a => `<div class="res"><span class="k">${kind[a.kind] || a.kind}</span>
+       <span class="n">${esc(a.name)}</span><span class="hint">${a.tracks != null ? a.tracks + " tracce" : ""} ${esc(note(a.note))}</span></div>`).join("")}</div>`
+     : (p.conflicts.length ? "" : `<p>Tutto già allineato: niente da cambiare in rekordbox.</p>`);
+  if (p.unmatched.length) h += `<p class="hint">${p.unmatched.length} tracce non trovate in rekordbox: restano fuori.</p>`;
+  if (p.actions.length && !p.conflicts.length) h += `<div class="actions"><button class="primary" id="apply">Applica</button></div>`;
+  $("planbox").innerHTML = h;
+  document.querySelectorAll("[data-c]").forEach(s => s.onchange = () => { S.res[s.dataset.c] = s.value; if (s.value) doPlan(); });
+  if ($("apply")) $("apply").onclick = doApply;
+}
+async function doPlan() {
+  try {
+    $("plan").disabled = true;
+    const res = Object.fromEntries(Object.entries(S.res).filter(([, v]) => v));
+    S.plan = await api("sync/plan", {path: S.drive, xml: S.xml, resolutions: res});
+    renderPlan(); S.info = await api("drive", {path: S.drive}); renderPending(); showDrive(S.info);
+  } catch (e) { toast(e.message); } finally { $("plan").disabled = !S.xml; }
+}
+function manual(m) {
+  const what = {delete: "Elimina la playlist", rename: "Rinomina", move: "Sposta in un'altra cartella la playlist",
+                replace: "Sostituisci il contenuto della playlist", folder: "Crea la cartella"}[m.kind] || m.kind;
+  if (m.kind === "replace") return `${what} <b>${esc(m.label)}</b> con la copia importata da RX3 SYNC`;
+  if (m.kind === "rename") return `${what} <b>${esc(m.label)}</b> in <b>${esc(m.name)}</b>`;
+  return `${what} <b>${esc(m.label)}</b>`;
+}
+async function doApply() {
+  try {
+    const res = Object.fromEntries(Object.entries(S.res).filter(([, v]) => v));
+    const r = await api("sync/apply", {path: S.drive, xml: S.xml, resolutions: res});
+    if (r.nothing) { $("planbox").innerHTML = `<p>Niente da cambiare.</p>`; return; }
+    $("planbox").innerHTML = `<p><b>Fatto.</b> La chiavetta è aggiornata. Ora importa le playlist in rekordbox:</p>
+      <ol class="steps">
+        <li>rekordbox → <b>Preferenze → Avanzate → Database → rekordbox xml</b>: in <b>Imported Library</b> scegli<br><code>${esc(r.import_xml)}</code></li>
+        <li>Se non vedi <b>rekordbox xml</b> nell'albero: <b>Preferenze → Vista → Layout</b>, attivalo.</li>
+        <li>Apri <b>rekordbox xml → Playlists → RX3 SYNC</b>, tasto destro su ogni playlist → <b>Import Playlist</b>.</li>
+        ${r.manual_steps.map(m => `<li>${manual(m)}</li>`).join("")}
+      </ol>
+      <div class="actions"><button id="reveal">Mostra il file</button></div>
+      <p class="hint">Dopo l'importazione puoi esportare di nuovo da rekordbox come sempre.</p>`;
+    $("reveal").onclick = () => api("reveal", {path: r.import_xml});
+    S.info = await api("drive", {path: S.drive}); showDrive(S.info);
+    $("tab-sync").hidden = false; $("tab-console").hidden = true;
+  } catch (e) { toast(e.message); }
+}
+$("plan").onclick = doPlan;
+
+// -- tabs -------------------------------------------------------------------------
+let TAB = "console";
+function renderTab() {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === TAB));
+  $("tab-console").hidden = TAB !== "console"; $("tab-sync").hidden = TAB !== "sync";
+  if (TAB === "sync") loadXml();
+}
+$("tabs").addEventListener("click", e => { if (e.target.dataset.tab) { TAB = e.target.dataset.tab; renderTab(); } });
+
+api("hello").then(h => { S.native = h.native; $("ver").textContent = "v" + h.version + (h.has_module ? "" : " · modulo console mancante"); });
+loadDrives(false).catch(e => toast(e.message));
+})();
+</script>
+</body>
+</html>

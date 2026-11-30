@@ -54,7 +54,20 @@ I pulsanti blu mostrano sempre dove si trova già la traccia caricata. Le playli
 - **Modifica le playlist della chiavetta senza rekordbox**: add, move, remove, create, rename, delete, riordino, undo.
 - **Protegge i dati**: copia dell'export originale, backup, scrittura recuperabile anche se la chiavetta viene tolta a metà, nessun file audio toccato mai.
 
-## Avvio rapido
+## Scarica l'app
+
+<p align="center"><img alt="L'app RX3 Library Manager" src="docs/mockups/app-console.png" width="760"></p>
+
+**[⬇️ Scarica da Releases](https://github.com/Nicodesy06/Rx3-playlist-editor/releases)**: Windows (`.exe`), macOS (`.dmg`, Apple Silicon e Intel), Linux. Non serve installare nient'altro.
+
+1. Collega la chiavetta rekordbox e apri l'app.
+2. **Console**: scegli le playlist e la versione firmware, poi premi **Installa sulla chiavetta**.
+3. Alla console: tocca **LIBRARY**.
+4. A casa, **rekordbox**: scegli l'XML esportato da rekordbox, premi **Controlla** e poi **Applica**.
+
+Passaggi dettagliati e primo avvio su ogni sistema: [guida, sezione 0](GUIDA.md#0-il-modo-più-semplice-lapp).
+
+## Avvio rapido da terminale
 
 ```sh
 git clone https://github.com/Nicodesy06/Rx3-playlist-editor.git

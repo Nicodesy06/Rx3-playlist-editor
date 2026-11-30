@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0-alpha.1] — 2026-11-30
+
+### Aggiunto
+- **App desktop** "RX3 Library Manager" (Windows `.exe`, macOS `.dmg`, Linux): scheda Console (playlist della scheda LIBRARY con anteprima, firmware, installazione/rimozione del mod con modulo ARM precompilato e download della chiave con consenso) e scheda rekordbox (scelte della console, ricerca automatica dell'XML, controllo, conflitti, applicazione con istruzioni).
+- `packaging/rx3lm.spec`, icona, workflow GitHub Actions `desktop-app.yml` (build per tutte le piattaforme, release sui tag `v*`).
+- Test end to end dell'app (sorgenti e app impacchettata) con Chromium.
+
 ## [0.2.0.dev0] — 2026-11-29
 
 Classificazione: **sperimentale**. Modulo console compilato e testato su host, **non eseguito su hardware**.

@@ -1,0 +1,44 @@
+// Drives the desktop UI in Chromium. Usage: node tests/desktop_e2e.js URL SCREENSHOT_DIR
+const {chromium} = require('playwright');
+(async () => {
+  const [url, shots] = process.argv.slice(2);
+  const b = await chromium.launch();
+  const p = await b.newPage({viewport: {width: 1040, height: 720}, deviceScaleFactor: 1});
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const out = {};
+  await p.goto(url);
+  await p.waitForSelector('#summary b');
+  out.summary = await p.textContent('#summary');
+  out.preview = await p.$$eval('#pads div', d => d.map(x => x.textContent));
+  await p.click('[data-fw="1.19"]');
+  await p.screenshot({path: shots + '/1-console.png'});
+  await p.click('#install');
+  await p.waitForSelector('text=Pronto', {timeout: 60000});
+  await p.screenshot({path: shots + '/2-done.png'});
+  await p.click('#ok');
+  await p.waitForSelector('text=Mod installato');
+  out.after = await p.textContent('#summary');
+  console.log('READY_FOR_TAPS'); // the harness writes console edits now
+  await new Promise(r => process.stdin.once('data', r));
+  await p.click('#refresh');
+  await p.waitForSelector('text=scelte dalla console');
+  await p.click('[data-tab="sync"]');
+  await p.waitForSelector('#xmlfiles .file.sel');
+  out.xml = await p.textContent('#xmlfiles .file.sel');
+  await p.click('#plan');
+  await p.waitForSelector('#planbox .res');
+  out.plan = await p.$$eval('#planbox .res', r => r.map(x => x.innerText.replace(/\s+/g, ' ')));
+  await p.screenshot({path: shots + '/3-plan.png'});
+  await p.click('#apply');
+  await p.waitForSelector('text=Fatto.');
+  out.import = await p.textContent('#planbox code');
+  await p.screenshot({path: shots + '/4-applied.png'});
+  await p.click('[data-tab="console"]');
+  await p.click('#remove'); await p.click('#rgo');
+  await p.waitForSelector('text=Mod non installato');
+  await p.setViewportSize({width: 820, height: 600});
+  out.overflow = await p.evaluate(() => document.documentElement.scrollWidth);
+  out.errors = errs;
+  console.log('RESULT ' + JSON.stringify(out));
+  await b.close();
+})().catch(e => { console.log('FAIL ' + e.message); process.exit(1); });
