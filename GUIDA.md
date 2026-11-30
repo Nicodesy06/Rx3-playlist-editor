@@ -39,8 +39,8 @@ Questa guida porta dalla chiavetta rekordbox alla scheda **LIBRARY** sulla XDJ-R
 xcode-select --install                 # git e strumenti di base, se non li hai
 brew install python llvm lld           # https://brew.sh
 export PATH="$(brew --prefix llvm)/bin:$PATH"
-git clone https://github.com/nicodesy06/rx3-playlist-editor.git
-cd rx3-playlist-editor
+git clone https://github.com/Nicodesy06/Rx3-playlist-editor.git
+cd Rx3-playlist-editor
 python3 -m venv .venv && . .venv/bin/activate
 python3 -m pip install -e . pillow pycdlib cryptography
 ```
@@ -49,8 +49,8 @@ python3 -m pip install -e . pillow pycdlib cryptography
 
 ```sh
 sudo apt update && sudo apt install -y git python3 python3-pip python3-venv clang lld
-git clone https://github.com/nicodesy06/rx3-playlist-editor.git
-cd rx3-playlist-editor
+git clone https://github.com/Nicodesy06/Rx3-playlist-editor.git
+cd Rx3-playlist-editor
 python3 -m venv .venv && . .venv/bin/activate
 python3 -m pip install -e . pillow pycdlib cryptography
 ```

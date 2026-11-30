@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="GUIDA.md"><b>📖 Guida all'installazione e all'uso</b></a> •
-  <a href="https://nicodesy06.github.io/rx3-playlist-editor/docs/simulator/">🎛️ Simulatore</a> •
+  <a href="https://nicodesy06.github.io/Rx3-playlist-editor/docs/simulator/">🎛️ Simulatore</a> •
   <a href="#come-funziona">Come funziona</a> •
   <a href="#domande-frequenti">FAQ</a>
 </p>
@@ -57,8 +57,8 @@ I pulsanti blu mostrano sempre dove si trova già la traccia caricata. Le playli
 ## Avvio rapido
 
 ```sh
-git clone https://github.com/nicodesy06/rx3-playlist-editor.git
-cd rx3-playlist-editor
+git clone https://github.com/Nicodesy06/Rx3-playlist-editor.git
+cd Rx3-playlist-editor
 python3 -m venv .venv && . .venv/bin/activate
 python3 -m pip install -e . pillow pycdlib cryptography
 
