@@ -164,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     src.add_argument("--masterdb", nargs="?", const="", help="rekordbox master.db (Route A, EXPERIMENTAL)")
     sp.add_argument("--out", help="Route B: where to write the XML to import into rekordbox")
     sp.add_argument("--resolve", action="append", default=[],
-                    help="USB_ID=console|desktop|skip|into:<desktop id>  (repeatable)")
+                    help="USB_ID=console|desktop|skip|into:<rekordbox playlist name or path>  (repeatable)")
     sp.add_argument("--apply", action="store_true", help="apply the plan (default: show only)")
     sp.add_argument("--backup-dir", default=".", help="Route A: where to back up master.db")
     a = p.parse_args(argv)

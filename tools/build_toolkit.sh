@@ -70,7 +70,9 @@ grep -q rx3_library_manager_module "$WORK/mod/modules/core/runtime/rx3_compositi
 rm -f "$WORK/build/librx3_core.so"
 (cd "$WORK" && make -s hook)
 echo "built: $WORK/build/librx3_core.so"
-if (cd "$WORK" && make -s test > "$WORK/build/toolkit-tests.log" 2>&1); then
+if [ "${RX3LM_SKIP_TOOLKIT_TESTS:-0}" = "1" ]; then
+    echo "toolkit tests: skipped (RX3LM_SKIP_TOOLKIT_TESTS=1)"
+elif (cd "$WORK" && make -s test > "$WORK/build/toolkit-tests.log" 2>&1); then
     echo "toolkit tests: all passed"
 else
     echo "toolkit tests: failures, see $WORK/build/toolkit-tests.log"

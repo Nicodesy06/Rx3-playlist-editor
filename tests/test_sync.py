@@ -234,3 +234,20 @@ def test_route_b_official_xml_roundtrip(stick, tmp_path):
     again = XmlDesktop(out)
     warm = next(n for n in again.nodes().values() if n.name.endswith("WARM UP"))
     assert len(warm.tracks) == 32
+
+
+def test_route_d_into_by_playlist_name(stick):
+    from rx3lm.pdb import PdbEditor
+    pdb = stick / "PIONEER" / "rekordbox" / "export.pdb"
+    st = Stick(stick)
+    desk = desktop_from_stick(st.read())
+    st.ensure_baseline(st.read())
+    ed = PdbEditor(pdb.read_bytes())
+    ed.append_playlist_node(500, 0, 9, False, "TAG LIST 002")
+    ed.append_playlist_entry(1, 12, 500)
+    pdb.write_bytes(ed.finalize())
+    for target in ("PEAK TIME", "SETS/PEAK TIME"):
+        plan = bridge.prepare(Stick(stick), desk, resolutions={500: f"into:{target}"})
+        assert plan.clean and [a.kind for a in plan.actions] == ["set_tracks"], target
+    plan = bridge.prepare(Stick(stick), desk, resolutions={500: "into:NOPE"})
+    assert not plan.clean

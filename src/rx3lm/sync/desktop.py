@@ -191,6 +191,11 @@ def plan_sync(base: Snapshot, current: Snapshot, desktop: DesktopLibrary,
             # Route D: a console-made playlist (e.g. native "TAG LIST 003")
             # is poured into an existing desktop playlist instead of created.
             into = route.split(":", 1)[1]
+            if into not in dnodes:
+                # Accept a playlist name or FOLDER/NAME path instead of an internal id.
+                hits = [k for k, n in dnodes.items() if not n.is_folder and
+                        (n.name == into or "/".join(desktop_path(dnodes, k)) == into)]
+                into = hits[0] if len(hits) == 1 else into
             if into not in dnodes or dnodes[into].is_folder:
                 plan.conflicts.append(f"'{label}': routing target {into} is not a desktop playlist")
                 continue
