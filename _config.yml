@@ -1,0 +1,14 @@
+# GitHub Pages (Settings → Pages → Deploy from a branch → this branch, / (root))
+title: RX3 Library Manager
+description: Organizza le playlist rekordbox direttamente dalla Pioneer DJ XDJ-RX3. Sperimentale.
+theme: jekyll-theme-midnight
+lang: it
+exclude:
+  - src
+  - tests
+  - native
+  - toolkit
+  - tools
+  - build
+  - pyproject.toml
+  - LICENSE

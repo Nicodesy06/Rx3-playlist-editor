@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="GUIDA.md"><b>📖 Guida all'installazione e all'uso</b></a> •
-  <a href="https://nicodesy06.github.io/rx3-playlist-editor/simulator/">🎛️ Simulatore</a> •
+  <a href="https://nicodesy06.github.io/rx3-playlist-editor/docs/simulator/">🎛️ Simulatore</a> •
   <a href="#come-funziona">Come funziona</a> •
   <a href="#domande-frequenti">FAQ</a>
 </p>
