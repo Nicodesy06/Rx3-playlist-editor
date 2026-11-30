@@ -48,7 +48,7 @@ jobs:
             runner: windows-2022
             asset: RX3-Library-Manager-Windows.zip
           - name: macOS Apple Silicon
-            runner: macos-14
+            runner: macos-latest
             asset: RX3-Library-Manager-macOS-Apple-Silicon.dmg
           - name: macOS Intel
             runner: macos-15-intel
