@@ -24,7 +24,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang lld file
-          python -m pip install pytest pillow pycdlib cryptography
+          python -m pip install pytest -r packaging/requirements-app.txt
       - name: Build the toolkit core with the Library Manager module
         run: RX3LM_SKIP_TOOLKIT_TESTS=1 sh tools/build_toolkit.sh
       - name: Tests
@@ -72,7 +72,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pyinstaller pycdlib cryptography certifi pillow
+          python -m pip install -r packaging/requirements-app.txt
           if [ "$RUNNER_OS" != "Linux" ]; then python -m pip install pywebview; fi
           python -m pip install -e .
       - name: Build

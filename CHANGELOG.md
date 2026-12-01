@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.0-alpha.2] — 2026-12-01
+
+### Corretto
+- Il download della chiave falliva con "No module named 'inflate64'": l'app non includeva `inflate64` (archivi Deflate64 di Pioneer) né `certifi`. Ora sono inclusi, la build si rifiuta di partire se mancano e il self-test dell'app li importa.
+
 ## [0.3.0-alpha.1] — 2026-11-30
 
 ### Aggiunto

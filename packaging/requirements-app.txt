@@ -1,0 +1,10 @@
+# What the packaged app needs at run time, plus the packager. Versions follow
+# the XDJ-RX3 Toolkit's own requirements files.
+pyinstaller==6.21.0
+cryptography==50.0.0
+pycdlib==1.14.0
+# Pioneer's GPL source archives are Deflate64; zipfile cannot read that method.
+inflate64==1.0.4
+# A frozen interpreter does not reliably find the system's certificates.
+certifi==2026.7.22
+pillow==12.3.0

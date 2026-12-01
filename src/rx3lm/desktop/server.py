@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlparse
 from . import drives, paths, service
 
 TOKEN = secrets.token_urlsafe(24)
-VERSION = "0.3.0"
+VERSION = "0.3.0-alpha.2"
 _window = None
 _last_ping = time.time()
 
@@ -197,7 +197,14 @@ def main(argv: list[str] | None = None) -> int:
         print("ui ok;", "module", "present" if paths.prebuilt_hook() else "MISSING")
         paths.use_toolkit()
         import app.runtime.build  # type: ignore  # noqa: F401
-        print("toolkit ok")
+        from app.firmware import key_source  # type: ignore
+        key_source.load_source()                         # bundled key_source.json
+        import importlib
+        for module in ("cryptography", "pycdlib", "inflate64", "certifi", "ssl", "bz2"):
+            importlib.import_module(module)              # what download + build need
+        import certifi
+        assert Path(certifi.where()).is_file(), "CA bundle missing"
+        print("toolkit ok; key download and image build dependencies ok")
         return 0 if paths.prebuilt_hook() else 1
     httpd, url = serve(int(os.environ.get("RX3LM_PORT", "0")))
     if "--print-url" in argv:
